@@ -41,6 +41,7 @@ import { renderProductFormView } from './views/productForm.js';
 import { renderCategoriesView } from './views/categories.js';
 import { renderBannersView } from './views/banners.js';
 import { renderCompoundsView } from './views/compounds.js';
+import { renderCompoundFormView } from './views/compoundForm.js';
 import { renderWhatsAppView } from './views/whatsapp.js';
 import { renderSecurityView } from './views/security.js';
 
@@ -83,6 +84,24 @@ function parseHashRoute(rawHash) {
   }
   if (clean === '/compostos') {
     return { view: 'compounds', param: null, title: 'Vitrine de Compostos', parentLabel: null };
+  }
+  // Mesmo padrão de rotas de produtos: lista → editor (novo ou por id)
+  if (clean === '/compostos/novo') {
+    return {
+      view: 'compound-form',
+      param: null,
+      title: 'Novo Composto',
+      parentLabel: { label: 'Vitrine de Compostos', hash: '#/compostos' },
+    };
+  }
+  if (clean.startsWith('/compostos/')) {
+    const id = decodeURIComponent(clean.slice('/compostos/'.length).trim());
+    return {
+      view: 'compound-form',
+      param: id || null,
+      title: 'Editar Composto',
+      parentLabel: { label: 'Vitrine de Compostos', hash: '#/compostos' },
+    };
   }
   if (clean === '/categorias') {
     return { view: 'categories', param: null, title: 'Categorias', parentLabel: null };
@@ -151,7 +170,11 @@ function updateShellNavigationUI(routeInfo) {
   // Marca link ativo na sidebar
   const navLinks = document.querySelectorAll('.sidebar-nav__link');
   const activeKey =
-    routeInfo.view === 'product-form' ? 'products' : routeInfo.view;
+    routeInfo.view === 'product-form'
+      ? 'products'
+      : routeInfo.view === 'compound-form'
+        ? 'compounds'
+        : routeInfo.view;
 
   navLinks.forEach((link) => {
     const linkView = link.getAttribute('data-view');
@@ -206,7 +229,12 @@ async function renderCurrentRoute() {
   } else if (routeInfo.view === 'banners') {
     renderBannersView(outlet);
   } else if (routeInfo.view === 'compounds') {
-    activeViewCleanup = renderCompoundsView(outlet);
+    activeViewCleanup = renderCompoundsView(outlet, routerApi);
+  } else if (routeInfo.view === 'compound-form') {
+    activeViewCleanup = renderCompoundFormView(outlet, {
+      compoundId: routeInfo.param,
+      navigate: navigateToHash,
+    });
   } else if (routeInfo.view === 'whatsapp') {
     renderWhatsAppView(outlet);
   } else if (routeInfo.view === 'security') {
@@ -499,7 +527,7 @@ function bindShellEvents(hooks = {}) {
       const confirmed = await confirmAction({
         title: 'Alterações não salvas',
         message:
-          'Você fez alterações neste produto que ainda não foram salvas. Deseja descartar as alterações e sair desta página?',
+          'Você fez alterações que ainda não foram salvas. Deseja descartar as alterações e sair desta página?',
         confirmLabel: 'Descartar alterações',
       });
 

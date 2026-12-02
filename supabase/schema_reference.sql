@@ -262,7 +262,8 @@ CREATE TABLE IF NOT EXISTS public.compound_showcase_cards (
   show_button          BOOLEAN     NOT NULL DEFAULT true,
   card_theme           TEXT        NOT NULL DEFAULT 'green'
                        CHECK (card_theme IN ('green', 'purple', 'emerald', 'plum', 'gold')),
-  badge_color          TEXT        NOT NULL DEFAULT 'green'
+  card_color           TEXT        CHECK (card_color IS NULL OR card_color ~ '^#[0-9A-Fa-f]{6}$'),
+  badge_color         TEXT        NOT NULL DEFAULT 'green'
                        CHECK (badge_color IN ('green', 'purple', 'gold', 'dark')),
   title_align          TEXT        NOT NULL DEFAULT 'center'
                        CHECK (title_align IN ('left', 'center', 'right')),

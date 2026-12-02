@@ -423,18 +423,22 @@ export function renderProductsView(container, router) {
           }),
         ]),
         el('td', { 'data-label': 'Produto' }, [
-          el(
-            'a',
-            {
-              href: `#/produtos/${product.id}`,
-              className: 'product-cell-title',
-              textContent: product.name,
-            }
-          ),
-          el('span', {
-            className: 'product-cell-desc',
-            textContent: `${skuInfo}${plainExcerpt || 'Sem descrição cadastrada.'}`,
-          }),
+          // Agrupa nome + descrição: no celular a <td> vira flex em linha (rótulo à esquerda)
+          // e, sem o agrupamento, nome e descrição ficavam espremidos lado a lado.
+          el('div', { className: 'table-title-cell' }, [
+            el(
+              'a',
+              {
+                href: `#/produtos/${product.id}`,
+                className: 'product-cell-title',
+                textContent: product.name,
+              }
+            ),
+            el('span', {
+              className: 'product-cell-desc',
+              textContent: `${skuInfo}${plainExcerpt || 'Sem descrição cadastrada.'}`,
+            }),
+          ]),
         ]),
         el('td', { 'data-label': 'Categoria' }, [
           el('span', { className: 'badge badge-muted', textContent: categoryName }),

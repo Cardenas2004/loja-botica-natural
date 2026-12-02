@@ -25,7 +25,21 @@ import { showToast, generateSlug } from './ui.js';
 import {
   DEFAULT_COMPOUND_CARDS,
   isValidCompoundLink,
+  normalizeHexColor,
 } from '../shared/compoundShowcaseRenderer.js';
+
+/**
+ * Detecta erro de "coluna inexistente" (migração ainda não aplicada): 42703 no Postgres,
+ * PGRST204 no PostgREST. Se o nome da coluna vier na mensagem, confere que é a esperada.
+ * @param {any} error
+ * @param {string} column
+ */
+function isMissingColumnError(error, column) {
+  const code = String(error?.code || '');
+  if (code !== '42703' && code !== 'PGRST204') return false;
+  const message = String(error?.message || '');
+  return !message || message.includes(column) || !/column/i.test(message);
+}
 import { classifySafeLink, isSafeNavigationLink } from '../shared/urlSafety.js';
 
 export const ALLOWED_IMAGE_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -1196,6 +1210,8 @@ export async function saveCompoundCard(payload, options = {}) {
       open_in_new_tab: Boolean(payload.open_in_new_tab),
       show_button: payload.show_button !== false,
       card_theme: String(payload.card_theme || 'green'),
+      // Cor livre (#rrggbb) ou null = usa o tema. Só hex estrito chega ao banco (mesmo CHECK do SQL).
+      card_color: normalizeHexColor(payload.card_color) || null,
       badge_color: String(payload.badge_color || 'green'),
       title_align: String(payload.title_align || 'center'),
       botanical_theme: String(payload.botanical_theme || 'alcachofra'),
@@ -1222,11 +1238,24 @@ export async function saveCompoundCard(payload, options = {}) {
       record.botanical_image_url = null;
     }
 
-    const query = editingId
-      ? supabase.from(DB_TABLES.COMPOUNDS).update(record).eq('id', editingId)
-      : supabase.from(DB_TABLES.COMPOUNDS).insert([record]);
+    // `.select('*').maybeSingle()` devolve a linha gravada — o editor usa o `id`
+    // retornado para continuar editando um card recém-criado ("Salvar e continuar").
+    /** @param {Record<string, any>} row */
+    const runSave = (row) =>
+      editingId
+        ? supabase.from(DB_TABLES.COMPOUNDS).update(row).eq('id', editingId).select('*').maybeSingle()
+        : supabase.from(DB_TABLES.COMPOUNDS).insert([row]).select('*').maybeSingle();
 
-    const { error } = await query;
+    let { data: savedRow, error } = await runSave(record);
+    let customColorSkipped = false;
+
+    // Banco sem a coluna `card_color` (migração 20261201100000 ainda não aplicada): o PostgREST
+    // responde PGRST204. Salva o restante para não bloquear a edição e sinaliza ao editor.
+    if (error && isMissingColumnError(error, 'card_color')) {
+      const { card_color: _skipped, ...recordWithoutColor } = record;
+      customColorSkipped = Boolean(record.card_color);
+      ({ data: savedRow, error } = await runSave(recordWithoutColor));
+    }
     if (error) throw error;
 
     if (editingId && uploadedBottle && oldImagePath && oldImagePath !== uploadedBottle.imagePath) {
@@ -1248,6 +1277,7 @@ export async function saveCompoundCard(payload, options = {}) {
 
     invalidateCache();
     await fetchCompoundCards();
+    return savedRow ? { ...savedRow, customColorSkipped } : null;
   } catch (err) {
     if (uploadedBottle?.imagePath) {
       await removeStorageImageIfPresent(uploadedBottle.imagePath);

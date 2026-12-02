@@ -197,14 +197,14 @@ export async function renderProductFormView(container, context) {
     if (data.home_position !== undefined) homePositionInput.value = String(Math.max(0, Number(data.home_position) || 0));
     if (data.whatsapp_message !== undefined) waTextarea.value = data.whatsapp_message;
 
-    if (data.short_description !== undefined) shortDescEditor.setValue(data.short_description, data.text_options?.short_description);
-    if (data.description !== undefined) descriptionEditor.setValue(data.description, data.text_options?.description);
-    if (data.usage_instructions !== undefined) usageEditor.setValue(data.usage_instructions, data.text_options?.usage_instructions);
-    if (data.composition !== undefined) compositionEditor.setValue(data.composition, data.text_options?.composition);
-    if (data.package_info !== undefined) packageEditor.setValue(data.package_info, data.text_options?.package_info);
-    if (data.allergen_info !== undefined) allergensEditor.setValue(data.allergen_info, data.text_options?.allergen_info);
-    if (data.quality_note !== undefined) qualityEditor.setValue(data.quality_note, data.text_options?.quality_note);
-    if (data.payment_info !== undefined) paymentEditor.setValue(data.payment_info, data.text_options?.payment_info);
+    if (data.short_description !== undefined) shortDescEditor.setValue(data.short_description, data.text_options?.short_description, data.text_options?.align?.short_description ?? '');
+    if (data.description !== undefined) descriptionEditor.setValue(data.description, data.text_options?.description, data.text_options?.align?.description ?? '');
+    if (data.usage_instructions !== undefined) usageEditor.setValue(data.usage_instructions, data.text_options?.usage_instructions, data.text_options?.align?.usage_instructions ?? '');
+    if (data.composition !== undefined) compositionEditor.setValue(data.composition, data.text_options?.composition, data.text_options?.align?.composition ?? '');
+    if (data.package_info !== undefined) packageEditor.setValue(data.package_info, data.text_options?.package_info, data.text_options?.align?.package_info ?? '');
+    if (data.allergen_info !== undefined) allergensEditor.setValue(data.allergen_info, data.text_options?.allergen_info, data.text_options?.align?.allergen_info ?? '');
+    if (data.quality_note !== undefined) qualityEditor.setValue(data.quality_note, data.text_options?.quality_note, data.text_options?.align?.quality_note ?? '');
+    if (data.payment_info !== undefined) paymentEditor.setValue(data.payment_info, data.text_options?.payment_info, data.text_options?.align?.payment_info ?? '');
 
     draftBanner.hidden = true;
     markDirty();
@@ -580,6 +580,10 @@ export async function renderProductFormView(container, context) {
 
   const isProductV2 = Boolean(savedTextOptions._v === 2 || savedTextOptions._v === '2');
 
+  /** Alinhamento salvo do campo inteiro (text_options.align[campo]) */
+  const savedAlignMap =
+    savedTextOptions.align && typeof savedTextOptions.align === 'object' ? savedTextOptions.align : {};
+
   /** @param {keyof typeof DEFAULT_FIELD_MODES} field */
   const getInitialFieldMode = (field) =>
     normalizeTextMode(savedTextOptions[field], DEFAULT_FIELD_MODES[field]);
@@ -598,6 +602,7 @@ export async function renderProductFormView(container, context) {
     placeholder: 'Ex: Auxilia no relaxamento muscular, energia física e qualidade do sono.',
     initialValue: getInitialFieldValue(editingProduct?.short_description || '', 'short_description'),
     initialMode: getInitialFieldMode('short_description'),
+    initialAlign: savedAlignMap.short_description,
     maxLength: FIELD_CHAR_LIMITS.short_description,
     minHeight: 84,
     onChange: markDirty,
@@ -607,10 +612,11 @@ export async function renderProductFormView(container, context) {
   const descriptionEditor = createRichTextEditor({
     fieldName: 'description',
     label: 'Descrição Detalhada (Ficha Técnica)',
-    hint: 'Suporta parágrafos, listas de benefícios, subtítulos H3/H4, citações e links seguros.',
+    hint: 'Suporta parágrafos, listas, citações, fonte, tamanho e alinhamento (inclusive justificado).',
     placeholder: 'Descreva os ativos, mecanismo de ação e diferenciais da fórmula...',
     initialValue: getInitialFieldValue(editingProduct?.description || '', 'description'),
     initialMode: getInitialFieldMode('description'),
+    initialAlign: savedAlignMap.description,
     maxLength: FIELD_CHAR_LIMITS.description,
     minHeight: 160,
     onChange: markDirty,
@@ -623,6 +629,7 @@ export async function renderProductFormView(container, context) {
     placeholder: 'Ex: Tomar 1 dose (2 cápsulas) ao dia, ou conforme orientação profissional.',
     initialValue: getInitialFieldValue(editingProduct?.usage_instructions || '', 'usage_instructions'),
     initialMode: getInitialFieldMode('usage_instructions'),
+    initialAlign: savedAlignMap.usage_instructions,
     maxLength: FIELD_CHAR_LIMITS.usage_instructions,
     minHeight: 88,
     onChange: markDirty,
@@ -635,6 +642,7 @@ export async function renderProductFormView(container, context) {
     placeholder: 'Ex: Bisglicinato de Magnésio, Dimalato, Taurato, Citrato, Óxido e Cloreto.',
     initialValue: getInitialFieldValue(editingProduct?.composition || '', 'composition'),
     initialMode: getInitialFieldMode('composition'),
+    initialAlign: savedAlignMap.composition,
     maxLength: FIELD_CHAR_LIMITS.composition,
     minHeight: 88,
     onChange: markDirty,
@@ -647,6 +655,7 @@ export async function renderProductFormView(container, context) {
     placeholder: 'Ex: Pote lacrado contendo 60 cápsulas gelatinosas.',
     initialValue: getInitialFieldValue(editingProduct?.package_info || '', 'package_info'),
     initialMode: getInitialFieldMode('package_info'),
+    initialAlign: savedAlignMap.package_info,
     maxLength: FIELD_CHAR_LIMITS.package_info,
     minHeight: 72,
     onChange: markDirty,
@@ -659,6 +668,7 @@ export async function renderProductFormView(container, context) {
     placeholder: DEFAULT_ALLERGENS,
     initialValue: getInitialFieldValue(editingProduct?.allergen_info ?? '', 'allergen_info'),
     initialMode: getInitialFieldMode('allergen_info'),
+    initialAlign: savedAlignMap.allergen_info,
     maxLength: FIELD_CHAR_LIMITS.allergen_info,
     minHeight: 68,
     onChange: markDirty,
@@ -671,6 +681,7 @@ export async function renderProductFormView(container, context) {
     placeholder: DEFAULT_QUALITY_NOTE,
     initialValue: getInitialFieldValue(editingProduct?.quality_note ?? '', 'quality_note'),
     initialMode: getInitialFieldMode('quality_note'),
+    initialAlign: savedAlignMap.quality_note,
     maxLength: FIELD_CHAR_LIMITS.quality_note,
     minHeight: 88,
     onChange: markDirty,
@@ -683,6 +694,7 @@ export async function renderProductFormView(container, context) {
     placeholder: DEFAULT_PAYMENT_INFO,
     initialValue: getInitialFieldValue(editingProduct?.payment_info ?? '', 'payment_info'),
     initialMode: getInitialFieldMode('payment_info'),
+    initialAlign: savedAlignMap.payment_info,
     maxLength: FIELD_CHAR_LIMITS.payment_info,
     minHeight: 64,
     onChange: markDirty,
@@ -816,6 +828,21 @@ export async function renderProductFormView(container, context) {
       allergen_info: allergensEditor.getMode(),
       quality_note: qualityEditor.getMode(),
       payment_info: paymentEditor.getMode(),
+      // Alinhamento do campo inteiro; só campos com alinhamento diferente do padrão são gravados
+      align: Object.fromEntries(
+        [
+          ['short_description', shortDescEditor],
+          ['description', descriptionEditor],
+          ['usage_instructions', usageEditor],
+          ['composition', compositionEditor],
+          ['package_info', packageEditor],
+          ['allergen_info', allergensEditor],
+          ['quality_note', qualityEditor],
+          ['payment_info', paymentEditor],
+        ]
+          .map(([field, editor]) => [field, /** @type {any} */ (editor).getAlign()])
+          .filter(([, align]) => Boolean(align))
+      ),
     };
 
     return {
@@ -1449,6 +1476,7 @@ export async function renderProductFormView(container, context) {
     if (cleanupVisualViewport) cleanupVisualViewport();
     revokePreviewBlob();
     livePreview.destroy();
+    allRichEditors.forEach((editor) => editor.destroy());
   };
 }
 

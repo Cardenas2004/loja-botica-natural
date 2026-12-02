@@ -15,6 +15,7 @@ import {
   legacyPlainTextToHtml,
   renderSanitizedRichText,
   extractPlainText,
+  getFieldTextAlign,
 } from './richtext.js';
 
 export const FALLBACK_PRODUCT_IMAGE =
@@ -203,6 +204,7 @@ export function renderProduct(root, rawProductData, options = {}) {
       shortDescEl.classList.add('pd-richtext');
       renderSanitizedRichText(shortDescEl, shortRaw, {
         mode: getFieldTextMode(product, 'short_description'),
+        align: getFieldTextAlign(product, 'short_description'),
         isV2,
       });
       shortDescEl.hidden = false;
@@ -222,6 +224,7 @@ export function renderProduct(root, rawProductData, options = {}) {
     if (paymentRaw) {
       renderSanitizedRichText(paymentTextEl, paymentRaw, {
         mode: getFieldTextMode(product, 'payment_info'),
+        align: getFieldTextAlign(product, 'payment_info'),
         isV2,
       });
       paymentTextEl.hidden = false;
@@ -253,6 +256,7 @@ export function renderProduct(root, rawProductData, options = {}) {
       descFullEl.classList.add('pd-richtext');
       renderSanitizedRichText(descFullEl, descRaw, {
         mode: getFieldTextMode(product, 'description'),
+        align: getFieldTextAlign(product, 'description'),
         isV2,
       });
       descFullEl.hidden = false;
@@ -269,6 +273,7 @@ export function renderProduct(root, rawProductData, options = {}) {
       descUsageText.classList.add('pd-richtext');
       renderSanitizedRichText(descUsageText, usageRaw, {
         mode: getFieldTextMode(product, 'usage_instructions'),
+        align: getFieldTextAlign(product, 'usage_instructions'),
         isV2,
       });
       descUsageBlock.hidden = false;
@@ -285,6 +290,7 @@ export function renderProduct(root, rawProductData, options = {}) {
       descCompositionText.classList.add('pd-richtext');
       renderSanitizedRichText(descCompositionText, compRaw, {
         mode: getFieldTextMode(product, 'composition'),
+        align: getFieldTextAlign(product, 'composition'),
         isV2,
       });
       descCompositionBlock.hidden = false;
@@ -301,6 +307,7 @@ export function renderProduct(root, rawProductData, options = {}) {
       descPackageText.classList.add('pd-richtext');
       renderSanitizedRichText(descPackageText, pkgRaw, {
         mode: getFieldTextMode(product, 'package_info'),
+        align: getFieldTextAlign(product, 'package_info'),
         isV2,
       });
       descPackageBlock.hidden = false;
@@ -317,6 +324,7 @@ export function renderProduct(root, rawProductData, options = {}) {
       descAllergensText.classList.add('pd-richtext');
       renderSanitizedRichText(descAllergensText, allergensRaw, {
         mode: getFieldTextMode(product, 'allergen_info'),
+        align: getFieldTextAlign(product, 'allergen_info'),
         isV2,
       });
       descAllergensBlock.hidden = false;
@@ -333,6 +341,7 @@ export function renderProduct(root, rawProductData, options = {}) {
       descQualityText.classList.add('pd-richtext');
       renderSanitizedRichText(descQualityText, qualityRaw, {
         mode: getFieldTextMode(product, 'quality_note'),
+        align: getFieldTextAlign(product, 'quality_note'),
         isV2,
       });
       descQualityBlock.hidden = false;

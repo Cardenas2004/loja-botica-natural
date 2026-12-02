@@ -4308,6 +4308,16 @@ body.category-sheet-lock {
   background: linear-gradient(180deg, #9C6317 0%, #74460B 100%);
 }
 
+/* Cor livre escolhida no painel (card_color). As variáveis são definidas via CSSOM
+   pelo renderizador (js/shared/compoundShowcaseRenderer.js → applyCompoundCardColor). */
+.compound-card--custom {
+  background: linear-gradient(180deg, var(--compound-card-color, #1E7D28) 0%, var(--compound-card-color-dark, #176820) 100%);
+}
+
+.compound-card--custom .compound-card__btn {
+  color: var(--compound-card-ink, #1B7524);
+}
+
 .compound-card--align-left .compound-card__title {
   text-align: left;
   align-self: stretch;

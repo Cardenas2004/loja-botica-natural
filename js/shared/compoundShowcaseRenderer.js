@@ -44,6 +44,100 @@ export const CARD_THEMES = [
   }
 ];
 
+/**
+ * Cor inicial (topo do gradiente) de cada tema, idêntica a `.compound-card--<tema>` em css/style.css.
+ * Usada como valor inicial do seletor de cor e como sugestões rápidas no admin.
+ */
+export const THEME_BASE_COLORS = Object.freeze({
+  green: '#1E7D28',
+  purple: '#521B7C',
+  emerald: '#136F48',
+  plum: '#6E1E52',
+  gold: '#9C6317'
+});
+
+/**
+ * Normaliza uma cor para `#rrggbb` minúsculo. Qualquer outro formato vira string vazia —
+ * isso garante que só um hex estrito chegue ao `style.setProperty` (mesma regra do CHECK no banco).
+ * @param {unknown} value
+ * @returns {string}
+ */
+export function normalizeHexColor(value) {
+  const raw = String(value ?? '').trim();
+  return /^#[0-9a-fA-F]{6}$/.test(raw) ? raw.toLowerCase() : '';
+}
+
+/** @param {string} hex `#rrggbb` válido */
+function hexToRgb(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+
+/** @param {number[]} rgb */
+function rgbToHex(rgb) {
+  return `#${rgb.map((c) => Math.round(Math.min(255, Math.max(0, c))).toString(16).padStart(2, '0')).join('')}`;
+}
+
+/**
+ * Escurece uma cor multiplicando os canais (0 < factor ≤ 1).
+ * @param {string} hex
+ * @param {number} factor
+ */
+function darkenHex(hex, factor) {
+  return rgbToHex(hexToRgb(hex).map((c) => c * factor));
+}
+
+/**
+ * Luminância relativa WCAG 2.x.
+ * @param {string} hex
+ */
+function relativeLuminance(hex) {
+  const [r, g, b] = hexToRgb(hex).map((c) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/**
+ * Razão de contraste WCAG entre duas cores hex (1 a 21).
+ * @param {string} hexA
+ * @param {string} hexB
+ */
+export function getContrastRatio(hexA, hexB) {
+  const a = relativeLuminance(hexA);
+  const b = relativeLuminance(hexB);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+/**
+ * Deriva as cores do card a partir da cor escolhida:
+ *   - `base`: topo do gradiente (a própria cor)
+ *   - `dark`: base do gradiente (~20% mais escura, mesma proporção dos temas prontos)
+ *   - `ink`: cor do texto do botão branco, escurecida até ter contraste ≥ 4.5:1 com o branco
+ * @param {string} hex `#rrggbb` válido
+ */
+export function getCompoundCardPalette(hex) {
+  let ink = hex;
+  for (let i = 0; i < 24 && getContrastRatio(ink, '#ffffff') < 4.5; i += 1) {
+    ink = darkenHex(ink, 0.88);
+  }
+  return { base: hex, dark: darkenHex(hex, 0.8), ink };
+}
+
+/**
+ * Aplica a paleta personalizada em um elemento via CSSOM (permitido pelo CSP `style-src 'self'`,
+ * ao contrário de um atributo `style="..."`). O hex já vem normalizado/validado.
+ * @param {HTMLElement} element
+ * @param {string} hex
+ */
+export function applyCompoundCardColor(element, hex) {
+  const palette = getCompoundCardPalette(hex);
+  element.style.setProperty('--compound-card-color', palette.base);
+  element.style.setProperty('--compound-card-color-dark', palette.dark);
+  element.style.setProperty('--compound-card-ink', palette.ink);
+}
+
 export const BADGE_COLORS = [
   { id: 'green', label: 'Verde Cápsula (#39A845)' },
   { id: 'purple', label: 'Roxo Institucional (#5B2182)' },
@@ -662,7 +756,13 @@ export function createCompoundCardElement(card, options = {}) {
   const badgeColor = validBadgeColors.has(safeCard.badge_color) ? safeCard.badge_color : 'green';
 
   const article = document.createElement('article');
-  article.className = `compound-card compound-card--${theme} compound-card--align-${titleAlign}`;
+  // Cor livre (`card_color`) tem prioridade sobre o tema; sem ela, mantém o tema pronto.
+  const customColor = normalizeHexColor(safeCard.card_color);
+  const colorClass = customColor ? 'compound-card--custom' : `compound-card--${theme}`;
+  article.className = `compound-card ${colorClass} compound-card--align-${titleAlign}`;
+  if (customColor) {
+    applyCompoundCardColor(article, customColor);
+  }
   if (safeCard.id) {
     article.dataset.compoundRecordId = String(safeCard.id);
   }

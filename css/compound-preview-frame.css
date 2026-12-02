@@ -1,0 +1,42 @@
+/* ==========================================================================
+   Moldura do preview da Vitrine de Compostos (usado SOMENTE dentro do
+   <iframe srcdoc> do painel admin — ver js/admin/compoundPreview.js).
+   Toda a aparência do card vem de css/style.css (o mesmo da loja); aqui só
+   ajustamos o "palco": espaçamento, destaque do card em edição e links inertes.
+   ========================================================================== */
+
+.compound-preview-frame {
+  margin: 0;
+  padding: 16px 0 20px;
+  overflow: hidden;
+}
+
+/* Modo "Card isolado": um card centralizado com a largura real do desktop */
+.compound-preview-frame__single {
+  margin: 0 auto;
+  display: grid;
+}
+
+/* Na home a vitrine tem margin-top; no preview o card fica colado no topo do palco */
+.compound-preview-frame__showcase {
+  margin-top: 0;
+}
+
+/* Cards vizinhos (modos celular/desktop) ficam esmaecidos para destacar o que está em edição */
+.compound-preview-frame .is-preview-neighbour {
+  opacity: 0.55;
+}
+
+.compound-preview-frame .is-preview-current {
+  outline: 3px solid rgba(255, 255, 255, 0.9);
+  outline-offset: -3px;
+}
+
+.compound-preview-frame__single .is-preview-current {
+  outline: none;
+}
+
+/* O preview não navega: o botão COMPRAR é apenas visual */
+.compound-preview-frame a {
+  pointer-events: none;
+}
