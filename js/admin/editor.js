@@ -5,18 +5,20 @@
  */
 
 import {
-  sanitizeRichText,
   sanitizeRichHtml,
   legacyPlainTextToHtml,
   extractPlainText,
   normalizeTextMode,
+  normalizeTextAlign,
+  applyTextAlignClass,
   renderSanitizedRichText,
   DEFAULT_FIELD_MODES,
   FIELD_CHAR_LIMITS,
+  RICH_TEXT_FONTS,
+  RICH_TEXT_SIZES,
 } from '../shared/richtext.js';
 
-import { el, createIcon, showToast } from './ui.js';
-import { classifySafeLink } from '../shared/urlSafety.js';
+import { el, createIcon } from './ui.js';
 
 /**
  * Serializa os filhos de um elemento DOM do editor para HTML bruto antes de passar pelo sanitizador.
@@ -42,12 +44,19 @@ function serializeDomChildren(rootNode) {
         out += '<br>';
       } else {
         let attr = '';
+        const escapeAttr = (/** @type {string} */ v) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
         if (tag === 'a') {
           const href = elem.getAttribute('href');
-          if (href) {
-            const escapedHref = href.replace(/"/g, '&quot;');
-            attr = ` href="${escapedHref}"`;
-          }
+          if (href) attr = ` href="${escapeAttr(href)}"`;
+        } else if (tag === 'font') {
+          // Gerado pelo execCommand (fontName/fontSize); o sanitizador converte para classes .rt-*
+          const face = elem.getAttribute('face');
+          const size = elem.getAttribute('size');
+          if (face) attr += ` face="${escapeAttr(face)}"`;
+          if (size) attr += ` size="${escapeAttr(size)}"`;
+        } else if (tag === 'span') {
+          const cls = elem.getAttribute('class');
+          if (cls) attr = ` class="${escapeAttr(cls)}"`;
         }
         out += `<${tag}${attr}>${serializeDomChildren(elem)}</${tag}>`;
       }
@@ -70,8 +79,10 @@ function applyEditorCommand(editableEl, command, value = '') {
       document.execCommand('formatBlock', false, `<${command}>`);
       return;
     }
-    if (command === 'unlink') {
-      document.execCommand('unlink', false);
+    if (command === 'fontName' || command === 'fontSize') {
+      // Força <font face/size> em vez de style="..." (que o CSP do site bloquearia)
+      document.execCommand('styleWithCSS', false, 'false');
+      document.execCommand(command, false, value);
       return;
     }
     if (command === 'removeFormat') {
@@ -95,6 +106,7 @@ function applyEditorCommand(editableEl, command, value = '') {
  *   placeholder?: string,
  *   initialValue?: string,
  *   initialMode?: 'paragraphs' | 'lines' | 'inline',
+ *   initialAlign?: '' | 'center' | 'right' | 'justify',
  *   maxLength?: number,
  *   minHeight?: number,
  *   onChange?: (sanitizedHtml: string, mode: 'paragraphs' | 'lines' | 'inline') => void,
@@ -107,6 +119,8 @@ export function createRichTextEditor(config) {
     DEFAULT_FIELD_MODES[/** @type {keyof typeof DEFAULT_FIELD_MODES} */ (fieldName)] ||
     'paragraphs';
   let currentMode = normalizeTextMode(config.initialMode, defaultMode);
+  /** Alinhamento do campo inteiro (salvo em text_options.align[campo]); '' = esquerda */
+  let currentAlign = normalizeTextAlign(config.initialAlign);
   const maxLength =
     config.maxLength ||
     FIELD_CHAR_LIMITS[/** @type {keyof typeof FIELD_CHAR_LIMITS} */ (fieldName)] ||
@@ -155,7 +169,8 @@ export function createRichTextEditor(config) {
    *   label: string,
    *   cmd: string,
    *   blockOnly?: boolean,
-   *   queryTag?: string
+   *   queryTag?: string,
+   *   value?: string
    * }} ToolbarItem
    */
 
@@ -164,13 +179,13 @@ export function createRichTextEditor(config) {
     { id: 'bold', icon: 'fa-solid fa-bold', label: 'Negrito (Ctrl+B)', cmd: 'bold', queryTag: 'STRONG' },
     { id: 'italic', icon: 'fa-solid fa-italic', label: 'Itálico (Ctrl+I)', cmd: 'italic', queryTag: 'EM' },
     { id: 'underline', icon: 'fa-solid fa-underline', label: 'Sublinhado (Ctrl+U)', cmd: 'underline', queryTag: 'U' },
-    { id: 'strike', icon: 'fa-solid fa-strikethrough', label: 'Tachado', cmd: 'strikeThrough', queryTag: 'S' },
     { id: 'ul', icon: 'fa-solid fa-list-ul', label: 'Lista com marcadores', cmd: 'insertUnorderedList', blockOnly: true, queryTag: 'UL' },
     { id: 'ol', icon: 'fa-solid fa-list-ol', label: 'Lista numerada', cmd: 'insertOrderedList', blockOnly: true, queryTag: 'OL' },
     { id: 'quote', icon: 'fa-solid fa-quote-left', label: 'Citação / Destaque', cmd: 'blockquote', blockOnly: true, queryTag: 'BLOCKQUOTE' },
-    { id: 'h3', icon: 'fa-solid fa-heading', label: 'Subtítulo H3', cmd: 'h3', blockOnly: true, queryTag: 'H3' },
-    { id: 'h4', icon: 'fa-solid fa-text-height', label: 'Subtítulo H4', cmd: 'h4', blockOnly: true, queryTag: 'H4' },
-    { id: 'link', icon: 'fa-solid fa-link', label: 'Inserir ou remover link', cmd: 'link', queryTag: 'A' },
+    { id: 'align-left', icon: 'fa-solid fa-align-left', label: 'Alinhar à esquerda (campo inteiro)', cmd: 'align', value: '' },
+    { id: 'align-center', icon: 'fa-solid fa-align-center', label: 'Centralizar (campo inteiro)', cmd: 'align', value: 'center' },
+    { id: 'align-right', icon: 'fa-solid fa-align-right', label: 'Alinhar à direita (campo inteiro)', cmd: 'align', value: 'right' },
+    { id: 'align-justify', icon: 'fa-solid fa-align-justify', label: 'Justificar (campo inteiro)', cmd: 'align', value: 'justify' },
     { id: 'clear', icon: 'fa-solid fa-eraser', label: 'Limpar formatação', cmd: 'removeFormat' },
     { id: 'undo', icon: 'fa-solid fa-rotate-left', label: 'Desfazer (Ctrl+Z)', cmd: 'undo' },
     { id: 'redo', icon: 'fa-solid fa-rotate-right', label: 'Refazer (Ctrl+Y)', cmd: 'redo' },
@@ -185,30 +200,44 @@ export function createRichTextEditor(config) {
     'aria-label': `Formatação de ${config.label}`,
   });
 
-  // Popover inline para inserção segura de link
-  const linkPopover = el('div', { className: 'rte-link-popover', hidden: true });
-  const linkInput = /** @type {HTMLInputElement} */ (
-    el('input', {
-      type: 'url',
-      className: 'form-control rte-link-input',
-      placeholder: 'https://exemplo.com.br ou mailto: / tel:',
-      'aria-label': 'URL do link',
-    })
+  // Seletores de Fonte e Tamanho (aplicam na seleção; sem seleção, valem para o que for digitado)
+  const fontSelect = /** @type {HTMLSelectElement} */ (
+    el(
+      'select',
+      {
+        className: 'rte-toolbar__select rte-toolbar__select--font',
+        'aria-label': `Fonte do texto em ${config.label}`,
+        title: 'Fonte',
+      },
+      [
+        el('option', { value: '', textContent: 'Fonte' }),
+        // Agrupa por estilo; cada opção usa a própria fonte (navegadores de desktop exibem a prévia)
+        ...[...new Set(RICH_TEXT_FONTS.map((f) => f.group))].map((group) =>
+          el(
+            'optgroup',
+            { label: group },
+            RICH_TEXT_FONTS.filter((f) => f.group === group).map((f) =>
+              el('option', { value: `rt-font-${f.id}`, className: `rt-font-${f.id}`, textContent: f.label })
+            )
+          )
+        ),
+      ]
+    )
   );
-  const linkApplyBtn = el(
-    'button',
-    { type: 'button', className: 'btn btn-primary btn-sm', textContent: 'Aplicar' }
+  const sizeSelect = /** @type {HTMLSelectElement} */ (
+    el(
+      'select',
+      {
+        className: 'rte-toolbar__select rte-toolbar__select--size',
+        'aria-label': `Tamanho da fonte em ${config.label}`,
+        title: 'Tamanho da fonte',
+      },
+      [
+        el('option', { value: '', textContent: 'Tamanho' }),
+        ...RICH_TEXT_SIZES.map((sz) => el('option', { value: sz.cmd, textContent: sz.label })),
+      ]
+    )
   );
-  const linkRemoveBtn = el(
-    'button',
-    { type: 'button', className: 'btn btn-secondary btn-sm', textContent: 'Remover link' }
-  );
-  const linkCancelBtn = el(
-    'button',
-    { type: 'button', className: 'btn btn-icon btn-sm', 'aria-label': 'Fechar', onClick: () => { linkPopover.hidden = true; } },
-    [createIcon('fa-solid fa-xmark')]
-  );
-  linkPopover.append(linkInput, linkApplyBtn, linkRemoveBtn, linkCancelBtn);
 
   /** @type {Range | null} */
   let savedSelectionRange = null;
@@ -229,6 +258,71 @@ export function createRichTextEditor(config) {
     }
   };
 
+  // Guarda a última seleção dentro do editor: ao abrir o <select> de fonte/tamanho o foco sai
+  // do texto, e é essa seleção que recebe a formatação escolhida.
+  const onSelectionChange = () => {
+    const sel = window.getSelection();
+    if (!sel || !editableArea.contains(sel.anchorNode)) return;
+    saveCurrentSelection();
+    updateToolbarActiveStates();
+  };
+  document.addEventListener('selectionchange', onSelectionChange);
+
+  /**
+   * O conteúdo salvo usa <span class="rt-font-* rt-size-*">; dentro do editor convertemos para
+   * <font face/size>, o formato que o execCommand entende — assim aplicar outra fonte por cima
+   * ou "Limpar formatação" funcionam de forma nativa. Ao salvar, o sanitizador volta para classes.
+   */
+  function convertFormatSpansToFontTags() {
+    editableArea.querySelectorAll('span[class]').forEach((span) => {
+      const classes = Array.from(span.classList);
+      const fontClass = classes.find((c) => c.startsWith('rt-font-'));
+      const sizeClass = classes.find((c) => c.startsWith('rt-size-'));
+      const sizeDef = RICH_TEXT_SIZES.find((sz) => `rt-size-${sz.id}` === sizeClass);
+      if (!fontClass && !sizeDef) return;
+      const outer = document.createElement('font');
+      let inner = outer;
+      if (fontClass) outer.setAttribute('face', fontClass);
+      if (sizeDef) {
+        if (fontClass) {
+          inner = document.createElement('font');
+          outer.appendChild(inner);
+        }
+        inner.setAttribute('size', sizeDef.cmd);
+      }
+      while (span.firstChild) inner.appendChild(span.firstChild);
+      span.replaceWith(outer);
+    });
+  }
+
+  /**
+   * Dá às tags <font> do editor as MESMAS classes .rt-* usadas no site (bloco RICHTEXT FORMAT do CSS),
+   * para o editor exibir exatamente a fonte/tamanho finais. O que vale ao salvar continua sendo
+   * `face`/`size` (o sanitizador lê esses atributos e descarta a classe).
+   */
+  function syncFontTagClasses() {
+    editableArea.querySelectorAll('font').forEach((fontEl) => {
+      const face = fontEl.getAttribute('face') || '';
+      const sizeDef = RICH_TEXT_SIZES.find((sz) => sz.cmd === fontEl.getAttribute('size'));
+      const classes = [
+        RICH_TEXT_FONTS.some((f) => `rt-font-${f.id}` === face) ? face : '',
+        sizeDef ? `rt-size-${sizeDef.id}` : '',
+      ].filter(Boolean);
+      fontEl.className = classes.join(' ');
+      if (!fontEl.className) fontEl.removeAttribute('class');
+    });
+  }
+
+  /**
+   * Renderiza HTML sanitizado na área editável já no formato do editor (font tags).
+   * @param {string} html
+   */
+  function renderIntoEditor(html) {
+    renderSanitizedRichText(editableArea, html, { mode: currentMode, isV2: true });
+    convertFormatSpansToFontTags();
+    syncFontTagClasses();
+  }
+
   // Área editável principal
   const editableArea = el('div', {
     className: 'rte-editable pd-richtext',
@@ -241,6 +335,9 @@ export function createRichTextEditor(config) {
       field: fieldName,
     },
   });
+
+  // Mesma classe de alinhamento usada no site (css: bloco RICHTEXT FORMAT)
+  applyTextAlignClass(editableArea, currentAlign);
 
   if (config.minHeight) {
     const sizeMod =
@@ -281,6 +378,8 @@ export function createRichTextEditor(config) {
    * Atualiza o contador de caracteres e dispara `onChange`.
    */
   function syncEditorState(recordHistory = true) {
+    // Novas <font> criadas por execCommand/digitação recebem as classes do site
+    syncFontTagClasses();
     const sanitized = getSanitizedValue();
     const plain = extractPlainText(sanitized);
     const len = plain.length;
@@ -318,6 +417,13 @@ export function createRichTextEditor(config) {
         btn.disabled = !isParagraphMode;
       }
 
+      if (item.cmd === 'align') {
+        const isActive = (item.value || '') === currentAlign;
+        btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+        btn.classList.toggle('is-active', isActive);
+        continue;
+      }
+
       if (item.queryTag && anchorEl && editableArea.contains(anchorEl)) {
         const isActive = Boolean(anchorEl.closest(item.queryTag.toLowerCase()));
         btn.setAttribute('aria-pressed', isActive ? 'true' : 'false');
@@ -327,6 +433,24 @@ export function createRichTextEditor(config) {
         btn.classList.remove('is-active');
       }
     }
+
+    // Mostra nos seletores a fonte/tamanho do trecho onde está o cursor
+    const insideEditor = Boolean(anchorEl && editableArea.contains(anchorEl));
+    const faceEl = insideEditor ? anchorEl?.closest('font[face]') : null;
+    const sizeEl = insideEditor ? anchorEl?.closest('font[size]') : null;
+    fontSelect.value = faceEl && editableArea.contains(faceEl) ? faceEl.getAttribute('face') || '' : '';
+    sizeSelect.value = sizeEl && editableArea.contains(sizeEl) ? sizeEl.getAttribute('size') || '' : '';
+    if (fontSelect.selectedIndex === -1) fontSelect.value = '';
+    if (sizeSelect.selectedIndex === -1) sizeSelect.value = '';
+  }
+
+  /**
+   * Define o alinhamento do campo inteiro.
+   * @param {unknown} align
+   */
+  function setAlign(align) {
+    currentAlign = normalizeTextAlign(align);
+    applyTextAlignClass(editableArea, currentAlign);
   }
 
   /**
@@ -344,7 +468,7 @@ export function createRichTextEditor(config) {
 
     isApplyingHistory = true;
     const targetHtml = historyStack[historyIndex] || '';
-    renderSanitizedRichText(editableArea, targetHtml, { mode: currentMode, isV2: true });
+    renderIntoEditor(targetHtml);
     isApplyingHistory = false;
     syncEditorState(false);
   }
@@ -375,12 +499,9 @@ export function createRichTextEditor(config) {
               handleHistoryStep('redo');
               return;
             }
-            if (item.cmd === 'link') {
-              saveCurrentSelection();
-              linkPopover.hidden = !linkPopover.hidden;
-              if (!linkPopover.hidden) {
-                linkInput.focus();
-              }
+            if (item.cmd === 'align') {
+              setAlign(item.value || '');
+              syncEditorState(true);
               return;
             }
             applyEditorCommand(editableArea, item.cmd);
@@ -393,7 +514,26 @@ export function createRichTextEditor(config) {
 
     toolbarButtons.set(item.id, btn);
     toolbarEl.appendChild(btn);
+    if (item.id === 'underline') {
+      toolbarEl.append(fontSelect, sizeSelect);
+    }
   });
+
+  /**
+   * Aplica fonte/tamanho escolhidos no <select> sobre a seleção guardada.
+   * @param {'fontName' | 'fontSize'} command
+   * @param {HTMLSelectElement} select
+   */
+  function applySelectFormat(command, select) {
+    const value = select.value;
+    if (!value) return;
+    editableArea.focus();
+    restoreSavedSelection();
+    applyEditorCommand(editableArea, command, value);
+    syncEditorState(true);
+  }
+  fontSelect.addEventListener('change', () => applySelectFormat('fontName', fontSelect));
+  sizeSelect.addEventListener('change', () => applySelectFormat('fontSize', sizeSelect));
 
   // Navegação por teclado (ArrowLeft / ArrowRight) na toolbar
   toolbarEl.addEventListener('keydown', (event) => {
@@ -409,61 +549,6 @@ export function createRichTextEditor(config) {
     const nextIndex = (currentIndex + delta + enabledButtons.length) % enabledButtons.length;
     enabledButtons.forEach((b, i) => b.setAttribute('tabindex', i === nextIndex ? '0' : '-1'));
     enabledButtons[nextIndex].focus();
-  });
-
-  // Ações do popover de Link
-  linkApplyBtn.addEventListener('click', () => {
-    const linkInfo = classifySafeLink(linkInput.value);
-    const safeHref = linkInfo.valid ? linkInfo.href : null;
-    if (!safeHref) {
-      showToast('URL inválida. Use https://, http://, mailto:, tel: ou caminho relativo seguro.', 'warning');
-      linkInput.focus();
-      return;
-    }
-    linkPopover.hidden = true;
-    editableArea.focus();
-    restoreSavedSelection();
-
-    const sel = window.getSelection();
-    if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
-      applyEditorCommand(editableArea, 'createLink', safeHref);
-      if (linkInfo.isExternal || linkInfo.kind === 'https' || linkInfo.kind === 'http') {
-        editableArea.querySelectorAll('a').forEach((anchorEl) => {
-          if (anchorEl.getAttribute('href') === safeHref) {
-            anchorEl.setAttribute('target', '_blank');
-            anchorEl.setAttribute('rel', 'noopener noreferrer');
-          }
-        });
-      }
-    } else {
-      // Se não havia texto selecionado, insere um nó <a> seguro na posição do cursor
-      const a = document.createElement('a');
-      a.href = safeHref;
-      if (linkInfo.isExternal || linkInfo.kind === 'https' || linkInfo.kind === 'http') {
-        a.target = '_blank';
-        a.rel = 'noopener noreferrer';
-      }
-      a.textContent = safeHref;
-      if (sel && sel.rangeCount > 0) {
-        const range = sel.getRangeAt(0);
-        range.insertNode(a);
-        range.setStartAfter(a);
-        range.collapse(true);
-      } else {
-        editableArea.appendChild(a);
-      }
-    }
-    linkInput.value = '';
-    syncEditorState(true);
-  });
-
-  linkRemoveBtn.addEventListener('click', () => {
-    linkPopover.hidden = true;
-    editableArea.focus();
-    restoreSavedSelection();
-    applyEditorCommand(editableArea, 'unlink');
-    linkInput.value = '';
-    syncEditorState(true);
   });
 
   // Atalhos de teclado e comportamento de Enter conforme o modo
@@ -530,11 +615,20 @@ export function createRichTextEditor(config) {
     const clipboard = event.clipboardData;
     if (!clipboard) return;
 
-    const rawPaste = clipboard.getData('text/html') || clipboard.getData('text/plain') || '';
-    if (!rawPaste) return;
+    const pastedHtml = clipboard.getData('text/html');
+    const pastedText = clipboard.getData('text/plain');
+    if (!pastedHtml && !pastedText) return;
 
+    // HTML colado passa pela allowlist SEM link, tachado e títulos (a barra não os oferece mais)
     const tempContainer = document.createElement('div');
-    renderSanitizedRichText(tempContainer, rawPaste, { mode: currentMode });
+    if (pastedHtml) {
+      renderSanitizedRichText(tempContainer, pastedHtml, { mode: currentMode, isV2: true, toolbarOnly: true });
+    } else {
+      renderSanitizedRichText(tempContainer, legacyPlainTextToHtml(pastedText, { mode: currentMode }), {
+        mode: currentMode,
+        isV2: true,
+      });
+    }
 
     const sel = window.getSelection();
     if (sel && sel.rangeCount > 0 && editableArea.contains(sel.anchorNode)) {
@@ -556,7 +650,7 @@ export function createRichTextEditor(config) {
 
     // Normaliza toda a área editável após a colagem
     const cleanFull = getSanitizedValue();
-    renderSanitizedRichText(editableArea, cleanFull, { mode: currentMode });
+    renderIntoEditor(cleanFull);
     syncEditorState(true);
   });
 
@@ -580,7 +674,7 @@ export function createRichTextEditor(config) {
     modeHintEl.textContent = getModeDescription(currentMode);
 
     const reSanitized = getSanitizedValue();
-    renderSanitizedRichText(editableArea, reSanitized, { mode: currentMode, isV2: true });
+    renderIntoEditor(reSanitized);
     syncEditorState(true);
   });
 
@@ -606,18 +700,27 @@ export function createRichTextEditor(config) {
     [
       headerRow,
       config.hint ? el('span', { className: 'form-hint', textContent: config.hint }) : null,
-      el('div', { className: 'rte-box' }, [toolbarEl, linkPopover, editableArea, footerRow]),
+      el('div', { className: 'rte-box' }, [toolbarEl, editableArea, footerRow]),
     ]
   );
 
-  // Inicializa com o valor fornecido
-  function setValue(/** @type {string} */ rawValue, /** @type {'paragraphs' | 'lines' | 'inline'} */ [nextMode]) {
+  /**
+   * Define conteúdo, modo e alinhamento do campo.
+   * Correção: antes o 2º parâmetro era `[nextMode]`, que desestruturava a STRING do modo
+   * ('lines' → 'l'), descartando o modo salvo ao abrir o produto.
+   * @param {string} rawValue
+   * @param {'paragraphs' | 'lines' | 'inline'} [nextMode]
+   * @param {unknown} [nextAlign] undefined = mantém o alinhamento atual
+   */
+  function setValue(rawValue, nextMode, nextAlign) {
     if (nextMode) {
       currentMode = normalizeTextMode(nextMode, defaultMode);
       modeSelect.value = currentMode;
       modeHintEl.textContent = getModeDescription(currentMode);
+      editableArea.setAttribute('aria-multiline', currentMode === 'inline' ? 'false' : 'true');
     }
-    renderSanitizedRichText(editableArea, rawValue || '', { mode: currentMode, isV2: true });
+    if (nextAlign !== undefined) setAlign(nextAlign);
+    renderIntoEditor(rawValue || '');
     const sanitized = getSanitizedValue();
     historyStack.length = 0;
     historyIndex = -1;
@@ -634,7 +737,9 @@ export function createRichTextEditor(config) {
     getValue: () => getSanitizedValue(),
     getPlainText: () => extractPlainText(getSanitizedValue()),
     getMode: () => currentMode,
+    getAlign: () => currentAlign,
     setValue,
+    destroy: () => document.removeEventListener('selectionchange', onSelectionChange),
     focus: () => editableArea.focus(),
     isOverLimit: () => extractPlainText(getSanitizedValue()).length > maxLength,
   };

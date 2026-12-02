@@ -59,7 +59,7 @@ function collectGeneratedProductHtmlFiles() {
 const GENERATED_PRODUCT_HTML_FILES = collectGeneratedProductHtmlFiles();
 const HTML_FILES = [...ROOT_HTML_FILES, ...GENERATED_PRODUCT_HTML_FILES];
 
-const CSS_FILES = ['css/style.css', 'css/product.css', 'css/admin.css', 'css/icons.css', 'css/fonts.css'];
+const CSS_FILES = ['css/style.css', 'css/product.css', 'css/admin.css', 'css/compound-preview-frame.css', 'css/icons.css', 'css/fonts.css'];
 
 const JS_FILES = [
   'js/config.js',
@@ -83,12 +83,14 @@ const JS_FILES = [
   'js/admin/auth.js',
   'js/admin/editor.js',
   'js/admin/preview.js',
+  'js/admin/compoundPreview.js',
   'js/admin/views/dashboard.js',
   'js/admin/views/products.js',
   'js/admin/views/productForm.js',
   'js/admin/views/categories.js',
   'js/admin/views/banners.js',
   'js/admin/views/compounds.js',
+  'js/admin/views/compoundForm.js',
   'js/admin/views/whatsapp.js',
   'js/admin/views/security.js',
 ];

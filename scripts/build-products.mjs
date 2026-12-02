@@ -36,6 +36,7 @@ import {
   normalizeTextMode,
   normalizeTextOptions,
   sanitizeRichHtml,
+  getFieldTextAlign,
 } from '../js/shared/richtext.js';
 import { initialData as FALLBACK_SEED_DATA } from '../tests/e2e/fixtures/fake-supabase.js';
 
@@ -179,6 +180,17 @@ async function loadActiveProducts() {
     }));
 
   return { products: seeded, source: 'fallback' };
+}
+
+/**
+ * Classe de alinhamento do campo (text_options.align) para o HTML estático, com espaço à frente.
+ * O valor vem de uma allowlist fixa (getFieldTextAlign), então é seguro interpolar.
+ * @param {Record<string, any>} product
+ * @param {string} fieldName
+ */
+function alignClassSuffix(product, fieldName) {
+  const align = getFieldTextAlign(product, fieldName);
+  return align ? ` rt-align-${align}` : '';
 }
 
 /**
@@ -408,9 +420,10 @@ function buildProductPageHtml(baseTemplate, product) {
 
   const shortDescHtml = renderProductFieldHtml(product, 'short_description') || renderProductFieldHtml(product, 'description');
   if (shortDescHtml) {
+    const shortAlign = alignClassSuffix(product, 'short_description');
     out = out.replace(
       /<div id="pdp-short-desc" class="pdp-short-desc pd-richtext" data-field="short_description"><\/div>/,
-      `<div id="pdp-short-desc" class="pdp-short-desc pd-richtext" data-field="short_description">${shortDescHtml}</div>`
+      `<div id="pdp-short-desc" class="pdp-short-desc pd-richtext${shortAlign}" data-field="short_description">${shortDescHtml}</div>`
     );
   }
 
@@ -421,9 +434,10 @@ function buildProductPageHtml(baseTemplate, product) {
 
   const paymentHtml = renderProductFieldHtml(product, 'payment_info');
   if (paymentHtml) {
+    const paymentAlign = alignClassSuffix(product, 'payment_info').trim();
     out = out.replace(
       /<span id="pdp-payment-text">[\s\S]*?<\/span>/,
-      `<span id="pdp-payment-text">${paymentHtml}</span>`
+      `<span id="pdp-payment-text"${paymentAlign ? ` class="${paymentAlign}"` : ''}>${paymentHtml}</span>`
     );
   }
 
@@ -449,11 +463,12 @@ function buildProductPageHtml(baseTemplate, product) {
   for (const [blockId, textId, fieldName] of richFieldBindings) {
     const fieldHtml = renderProductFieldHtml(product, fieldName);
     if (!fieldHtml) continue;
+    const fieldAlign = alignClassSuffix(product, fieldName);
 
     if (!textId) {
       out = out.replace(
         new RegExp(`<div id="${blockId}" class="([^"]+)" data-field="${fieldName}" hidden><\\/div>`),
-        `<div id="${blockId}" class="$1" data-field="${fieldName}">${fieldHtml}</div>`
+        `<div id="${blockId}" class="$1${fieldAlign}" data-field="${fieldName}">${fieldHtml}</div>`
       );
     } else {
       out = out.replace(
@@ -462,7 +477,7 @@ function buildProductPageHtml(baseTemplate, product) {
       );
       out = out.replace(
         new RegExp(`<div id="${textId}" class="([^"]+)"><\\/div>`),
-        `<div id="${textId}" class="$1">${fieldHtml}</div>`
+        `<div id="${textId}" class="$1${fieldAlign}">${fieldHtml}</div>`
       );
     }
   }

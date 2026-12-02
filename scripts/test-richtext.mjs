@@ -5,6 +5,9 @@
  */
 
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   sanitizeRichText,
   sanitizeRichHtml,
@@ -13,7 +16,14 @@ import {
   sanitizeLinkHref,
   extractPlainText,
   normalizeTextMode,
+  normalizeTextAlign,
+  getFieldTextAlign,
+  RICH_TEXT_FONTS,
+  RICH_TEXT_SIZES,
+  RICH_TEXT_ALIGNS,
 } from '../js/shared/richtext.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 let passed = 0;
 let failed = 0;
@@ -206,6 +216,75 @@ test('normalizeTextOptions isola _v e normaliza modos por campo', () => {
   assert.equal(normalized.description, 'paragraphs'); // fallback padrão
   assert.equal(normalized.allergen_info, 'inline'); // default para allergen_info
   assert.equal(normalized.unexpected_key, undefined); // chaves estranhas não viram modos
+});
+
+// ---------------------------------------------------------------------------
+// Fonte, tamanho e alinhamento (classes .rt-* — o CSP bloqueia style="...")
+// ---------------------------------------------------------------------------
+
+test('span de formatação mantém só classes da allowlist (fonte + tamanho)', () => {
+  const out = sanitizeRichHtml(
+    '<p><span class="rt-font-lora rt-size-lg evil" style="color:red" onclick="x()">A</span></p>',
+    { mode: 'paragraphs' }
+  );
+  assert.equal(out, '<p><span class="rt-font-lora rt-size-lg">A</span></p>');
+});
+
+test('span sem classe válida é desembrulhado (sem atributos)', () => {
+  assert.equal(sanitizeRichHtml('<p><span class="hack" style="x">B</span></p>', { mode: 'paragraphs' }), '<p>B</p>');
+});
+
+test('<font face size> do execCommand vira span com classes; fontes externas são descartadas', () => {
+  assert.equal(
+    sanitizeRichHtml('<font face="rt-font-roboto"><font size="5">X</font></font>', { mode: 'lines' }),
+    '<span class="rt-font-roboto"><span class="rt-size-xl">X</span></span>'
+  );
+  assert.equal(sanitizeRichHtml('<font face="Calibri" size="9">Y</font>', { mode: 'inline' }), 'Y');
+});
+
+test('formatação funciona nos 3 modos e é idempotente', () => {
+  for (const mode of /** @type {const} */ (['paragraphs', 'lines', 'inline'])) {
+    const once = sanitizeRichHtml('<span class="rt-font-display rt-size-xxl">A &amp; B</span>', { mode });
+    assert.ok(once.includes('class="rt-font-display rt-size-xxl"'), `${mode}: ${once}`);
+    assert.equal(sanitizeRichHtml(once, { mode }), once, `${mode} não é idempotente`);
+  }
+});
+
+test('colagem (toolbarOnly) remove link, tachado e títulos; conteúdo salvo os mantém', () => {
+  const legacy = '<h3>T</h3><p><a href="https://x.com">l</a> <s>s</s></p>';
+  assert.equal(sanitizeRichHtml(legacy, { mode: 'paragraphs', toolbarOnly: true }), '<p>T</p><p>l s</p>');
+  const saved = sanitizeRichHtml(legacy, { mode: 'paragraphs' });
+  assert.ok(saved.includes('<h3>T</h3>') && saved.includes('<a href=') && saved.includes('<s>s</s>'));
+  assert.equal(sanitizeRichHtml('<h3>T</h3>texto', { mode: 'lines', toolbarOnly: true }), 'T<br>texto');
+});
+
+test('alinhamento por campo aceita só valores da allowlist', () => {
+  const product = { text_options: { align: { description: 'justify', payment_info: 'url(x)' } } };
+  assert.equal(getFieldTextAlign(product, 'description'), 'justify');
+  assert.equal(getFieldTextAlign(product, 'payment_info'), '');
+  assert.equal(getFieldTextAlign({}, 'description'), '');
+  assert.equal(normalizeTextAlign('center'), 'center');
+  assert.equal(normalizeTextAlign('<script>'), '');
+});
+
+test('bloco RICHTEXT FORMAT é idêntico em css/product.css e css/admin.css e cobre a allowlist', () => {
+  const readBlock = (/** @type {string} */ file) => {
+    const css = fs.readFileSync(path.join(ROOT, file), 'utf8').replace(/\r\n/g, '\n');
+    const start = css.indexOf('/* BEGIN RICHTEXT FORMAT');
+    const end = css.indexOf('/* END RICHTEXT FORMAT */');
+    assert.ok(start >= 0 && end > start, `${file} sem bloco RICHTEXT FORMAT`);
+    return css.slice(start, end);
+  };
+  const siteBlock = readBlock('css/product.css');
+  assert.equal(readBlock('css/admin.css'), siteBlock, 'blocos divergentes entre site e admin');
+  const expected = [
+    ...RICH_TEXT_FONTS.map((f) => `.rt-font-${f.id} `),
+    ...RICH_TEXT_SIZES.map((s) => `.rt-size-${s.id} `),
+    ...RICH_TEXT_ALIGNS.filter(Boolean).map((a) => `.rt-align-${a} {`),
+  ];
+  for (const selector of expected) {
+    assert.ok(siteBlock.includes(selector), `CSS sem regra para ${selector.trim()}`);
+  }
 });
 
 console.log(`\nResultado: ${passed} passaram, ${failed} falharam.\n`);

@@ -1,0 +1,36 @@
+# Fontes auto-hospedadas — licenças
+
+Todas as fontes desta pasta foram obtidas no [Google Fonts](https://fonts.google.com) e são
+distribuídas sob a **SIL Open Font License 1.1** (<https://openfontlicense.org>), que permite
+usar, embutir e hospedar as fontes em sites, inclusive comerciais. A licença proíbe apenas
+vender os arquivos de fonte isoladamente.
+
+Por que ficam aqui e não num CDN: o CSP do site e do painel (`font-src 'self'`) só aceita fontes
+servidas pelo próprio domínio. Cada arquivo traz só o subconjunto **latin** (cobre todos os acentos
+do português), e o navegador só o baixa quando algum texto usa aquela fonte.
+
+| Família | Arquivo(s) | Uso |
+| --- | --- | --- |
+| Inter | `inter-400-*.woff2` | Fonte padrão do site (`css/fonts.css`) |
+| Playfair Display | `playfair-display-600*.woff2` | Títulos do site (`css/fonts.css`) |
+| Roboto | `roboto-latin.woff2` | Editor de texto rico (`.rt-font-roboto`) |
+| Open Sans | `open-sans-latin.woff2` | Editor de texto rico |
+| Montserrat | `montserrat-latin.woff2` | Editor de texto rico |
+| Poppins | `poppins-400-latin.woff2`, `poppins-700-latin.woff2` | Editor de texto rico |
+| Lato | `lato-400-latin.woff2`, `lato-700-latin.woff2` | Editor de texto rico |
+| Nunito | `nunito-latin.woff2` | Editor de texto rico |
+| Raleway | `raleway-latin.woff2` | Editor de texto rico |
+| Source Sans 3 | `source-sans-latin.woff2` | Editor de texto rico |
+| Work Sans | `work-sans-latin.woff2` | Editor de texto rico |
+| Quicksand | `quicksand-latin.woff2` | Editor de texto rico |
+| Lora | `lora-latin.woff2` | Editor de texto rico |
+| Merriweather | `merriweather-latin.woff2` | Editor de texto rico |
+| Cormorant Garamond | `cormorant-latin.woff2` | Editor de texto rico |
+| EB Garamond | `eb-garamond-latin.woff2` | Editor de texto rico |
+| Libre Baskerville | `libre-baskerville-latin.woff2` | Editor de texto rico |
+| DM Serif Display | `dm-serif-400-latin.woff2` | Editor de texto rico |
+| Dancing Script | `dancing-script-latin.woff2` | Editor de texto rico |
+| Great Vibes | `great-vibes-400-latin.woff2` | Editor de texto rico |
+
+Arquivos `*-latin.woff2` sem peso no nome são fontes variáveis (pesos 400 a 700 num só arquivo).
+As declarações `@font-face` ficam no bloco `RICHTEXT FORMAT` de `css/product.css` e `css/admin.css`.

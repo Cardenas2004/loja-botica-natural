@@ -33,6 +33,119 @@ export const FIELD_CHAR_LIMITS = Object.freeze({
   whatsapp_message: 1000,
 });
 
+/* ============================================================================
+   FORMATAÇÃO DE FONTE, TAMANHO E ALINHAMENTO
+   O CSP do site (`style-src 'self'`) bloqueia `style="..."`, então toda formatação
+   visual é representada por CLASSES de uma allowlist fixa, definidas em
+   css/product.css (site) e css/admin.css (editor). Qualquer outra classe é descartada.
+   ============================================================================ */
+
+/**
+ * Famílias de fonte oferecidas no editor (classe `rt-font-<id>`). Todas são auto-hospedadas em
+ * fonts/ (o CSP só aceita fontes do próprio domínio) e o navegador só baixa uma fonte quando algum
+ * texto a usa. Licenças: fonts/LICENSES.txt.
+ */
+export const RICH_TEXT_FONTS = Object.freeze([
+  // Sem serifa — leitura limpa, padrão em saúde e farmácia
+  { id: 'default', label: 'Inter (padrão do site)', group: 'Sem serifa' },
+  { id: 'roboto', label: 'Roboto', group: 'Sem serifa' },
+  { id: 'open-sans', label: 'Open Sans', group: 'Sem serifa' },
+  { id: 'montserrat', label: 'Montserrat', group: 'Sem serifa' },
+  { id: 'poppins', label: 'Poppins', group: 'Sem serifa' },
+  { id: 'lato', label: 'Lato', group: 'Sem serifa' },
+  { id: 'nunito', label: 'Nunito', group: 'Sem serifa' },
+  { id: 'raleway', label: 'Raleway', group: 'Sem serifa' },
+  { id: 'source-sans', label: 'Source Sans 3', group: 'Sem serifa' },
+  { id: 'work-sans', label: 'Work Sans', group: 'Sem serifa' },
+  { id: 'quicksand', label: 'Quicksand', group: 'Sem serifa' },
+  // Com serifa — elegância e tradição magistral
+  { id: 'display', label: 'Playfair Display (títulos do site)', group: 'Com serifa' },
+  { id: 'lora', label: 'Lora', group: 'Com serifa' },
+  { id: 'merriweather', label: 'Merriweather', group: 'Com serifa' },
+  { id: 'cormorant', label: 'Cormorant Garamond', group: 'Com serifa' },
+  { id: 'eb-garamond', label: 'EB Garamond', group: 'Com serifa' },
+  { id: 'libre-baskerville', label: 'Libre Baskerville', group: 'Com serifa' },
+  { id: 'dm-serif', label: 'DM Serif Display', group: 'Com serifa' },
+  // Decorativas — destaques curtos (assinaturas, chamadas)
+  { id: 'dancing-script', label: 'Dancing Script', group: 'Decorativas' },
+  { id: 'great-vibes', label: 'Great Vibes', group: 'Decorativas' },
+]);
+
+/**
+ * Tamanhos oferecidos (classe `rt-size-<id>`). `cmd` = valor do `execCommand('fontSize')`
+ * usado no editor; o CSS fixa o tamanho real em rem (não depende do aninhamento).
+ */
+export const RICH_TEXT_SIZES = Object.freeze([
+  { id: 'sm', label: 'Pequeno', cmd: '2' },
+  { id: 'md', label: 'Normal', cmd: '3' },
+  { id: 'lg', label: 'Grande', cmd: '4' },
+  { id: 'xl', label: 'Muito grande', cmd: '5' },
+  { id: 'xxl', label: 'Destaque', cmd: '6' },
+]);
+
+/** Alinhamentos por campo (classe `rt-align-<id>` no container). '' = padrão (esquerda). */
+export const RICH_TEXT_ALIGNS = Object.freeze(['', 'center', 'right', 'justify']);
+
+const FONT_CLASS_SET = new Set(RICH_TEXT_FONTS.map((f) => `rt-font-${f.id}`));
+const SIZE_CLASS_SET = new Set(RICH_TEXT_SIZES.map((s) => `rt-size-${s.id}`));
+
+/**
+ * Filtra classes de um `<span>`: no máximo 1 de fonte e 1 de tamanho, ambas da allowlist.
+ * @param {string | undefined} rawClass
+ * @returns {string} classes válidas separadas por espaço ('' se nenhuma)
+ */
+function sanitizeFormatClasses(rawClass) {
+  const tokens = String(rawClass || '').split(/\s+/).filter(Boolean);
+  const font = tokens.find((t) => FONT_CLASS_SET.has(t));
+  const size = tokens.find((t) => SIZE_CLASS_SET.has(t));
+  return [font, size].filter(Boolean).join(' ');
+}
+
+/**
+ * Converte `<font face size>` (gerado pelo `execCommand` no editor) para as classes da allowlist.
+ * Fontes de colagem externa (ex.: face="Calibri") não estão na allowlist e são descartadas.
+ * @param {Record<string, string> | undefined} attrs
+ */
+function fontTagToFormatClasses(attrs) {
+  const face = String(attrs?.face || '').trim();
+  const sizeCmd = String(attrs?.size || '').trim();
+  const fontClass = FONT_CLASS_SET.has(face) ? face : '';
+  const sizeDef = RICH_TEXT_SIZES.find((s) => s.cmd === sizeCmd);
+  return [fontClass, sizeDef ? `rt-size-${sizeDef.id}` : ''].filter(Boolean).join(' ');
+}
+
+/**
+ * Normaliza o alinhamento salvo em `text_options.align[campo]`.
+ * @param {unknown} value
+ * @returns {'' | 'center' | 'right' | 'justify'}
+ */
+export function normalizeTextAlign(value) {
+  const v = String(value ?? '').trim();
+  return /** @type {any} */ (RICH_TEXT_ALIGNS.includes(v) ? v : '');
+}
+
+/**
+ * Alinhamento configurado para um campo do produto (`text_options.align`).
+ * @param {any} product
+ * @param {string} fieldName
+ */
+export function getFieldTextAlign(product, fieldName) {
+  const alignMap = product?.text_options?.align;
+  return normalizeTextAlign(alignMap && typeof alignMap === 'object' ? alignMap[fieldName] : '');
+}
+
+/**
+ * Aplica (ou remove) a classe de alinhamento em um container de texto rico.
+ * @param {Element | null} container
+ * @param {unknown} align
+ */
+export function applyTextAlignClass(container, align) {
+  if (!container) return;
+  RICH_TEXT_ALIGNS.filter(Boolean).forEach((a) => container.classList.remove(`rt-align-${a}`));
+  const normalized = normalizeTextAlign(align);
+  if (normalized) container.classList.add(`rt-align-${normalized}`);
+}
+
 /** Tags cujo conteúdo interno deve ser integralmente descartado por segurança */
 const DROP_WITH_CONTENT_TAGS = new Set([
   'script',
@@ -204,7 +317,7 @@ export function sanitizeLinkHref(rawHref) {
 export function isLikelyRichHtml(raw) {
   if (!raw || typeof raw !== 'string') return false;
   return (
-    /<\/?(p|br|strong|b|em|i|u|s|ul|ol|li|h[1-6]|blockquote|a|div|span|script|style|iframe|img|svg|form|object|embed)\b/i.test(
+    /<\/?(p|br|strong|b|em|i|u|s|ul|ol|li|h[1-6]|blockquote|a|div|span|font|script|style|iframe|img|svg|form|object|embed)\b/i.test(
       raw
     ) ||
     /&(?:amp|lt|gt|quot|apos|nbsp|#\d+|#x[0-9a-f]+);/i.test(raw)
@@ -444,6 +557,10 @@ function serializeAstNodes(nodes) {
       let attrStr = '';
       if (node.tag === 'a' && node.attrs?.href) {
         attrStr = ` href="${escapeHtml(node.attrs.href)}" target="_blank" rel="noopener noreferrer"`;
+      } else if (node.tag === 'span' && node.attrs?.class) {
+        // Revalida na saída: só classes da allowlist chegam ao HTML final
+        const safeClass = sanitizeFormatClasses(node.attrs.class);
+        if (safeClass) attrStr = ` class="${safeClass}"`;
       }
       const inner = serializeAstNodes(node.children || []);
       out += `<${node.tag}${attrStr}>${inner}</${node.tag}>`;
@@ -457,9 +574,12 @@ function serializeAstNodes(nodes) {
  * @param {Array<any>} nodes
  * @param {TextMode} mode
  * @param {boolean} [insideList=false]
+ * @param {{ toolbarOnly?: boolean }} [opts]
+ *   `toolbarOnly`: descarta formatos que o editor não oferece mais (link, tachado, títulos).
+ *   Usado na COLAGEM; conteúdo já salvo continua aceitando esses formatos legados.
  * @returns {Array<any>}
  */
-function sanitizeAstNodes(nodes, mode, insideList = false) {
+function sanitizeAstNodes(nodes, mode, insideList = false, opts = {}) {
   const allowedTags = ALLOWED_TAGS_BY_MODE[mode];
   /** @type {Array<any>} */
   const result = [];
@@ -499,7 +619,7 @@ function sanitizeAstNodes(nodes, mode, insideList = false) {
 
     // Listas <ul> e <ol> só podem conter <li> diretamente no modo 'paragraphs'
     if ((tag === 'ul' || tag === 'ol') && mode === 'paragraphs') {
-      const sanitizedChildren = sanitizeAstNodes(node.children || [], mode, true).filter(
+      const sanitizedChildren = sanitizeAstNodes(node.children || [], mode, true, opts).filter(
         (child) => child.type === 'element' && child.tag === 'li'
       );
       if (sanitizedChildren.length > 0) {
@@ -515,7 +635,7 @@ function sanitizeAstNodes(nodes, mode, insideList = false) {
 
     // Se encontrar <li> fora de <ul>/<ol>, envolve em <ul> no modo paragraphs
     if (tag === 'li' && mode === 'paragraphs') {
-      const liChildren = sanitizeAstNodes(node.children || [], mode, false);
+      const liChildren = sanitizeAstNodes(node.children || [], mode, false, opts);
       const liNode = { type: 'element', tag: 'li', attrs: {}, children: liChildren };
       if (insideList) {
         result.push(liNode);
@@ -525,10 +645,44 @@ function sanitizeAstNodes(nodes, mode, insideList = false) {
       continue;
     }
 
+    // Formatação de fonte/tamanho: <span class="rt-..."> (salvo) ou <font face size> (execCommand).
+    // Só sobrevivem classes da allowlist; sem nenhuma válida, o elemento é desembrulhado.
+    if (tag === 'span' || tag === 'font') {
+      const formatClasses =
+        tag === 'font' ? fontTagToFormatClasses(node.attrs) : sanitizeFormatClasses(node.attrs?.class);
+      const childNodes = sanitizeAstNodes(node.children || [], mode, false, opts);
+      if (!formatClasses) {
+        result.push(...childNodes);
+      } else if (childNodes.length > 0) {
+        result.push({ type: 'element', tag: 'span', attrs: { class: formatClasses }, children: childNodes });
+      }
+      continue;
+    }
+
+    // Colagem: link, tachado e títulos não existem mais na barra → mantém só o texto
+    if (opts.toolbarOnly && (tag === 'a' || tag === 's')) {
+      result.push(...sanitizeAstNodes(node.children || [], mode, false, opts));
+      continue;
+    }
+    if (opts.toolbarOnly && (tag === 'h3' || tag === 'h4')) {
+      const childNodes = sanitizeAstNodes(node.children || [], mode, false, opts);
+      if (mode === 'paragraphs') {
+        if (childNodes.length > 0) result.push({ type: 'element', tag: 'p', attrs: {}, children: childNodes });
+      } else {
+        // Sem blocos nestes modos: o título vira uma linha própria (quebra antes e depois;
+        // quebras sobrando nas pontas são removidas depois por trimBrNodes / trim)
+        const lineBreak = () =>
+          mode === 'lines' ? { type: 'element', tag: 'br', attrs: {}, children: [] } : { type: 'text', value: ' ' };
+        if (result.length > 0) result.push(lineBreak());
+        result.push(...childNodes, lineBreak());
+      }
+      continue;
+    }
+
     // Tratamento de <a>
     if (tag === 'a') {
       const safeHref = sanitizeLinkHref(node.attrs?.href);
-      const childNodes = sanitizeAstNodes(node.children || [], mode, false);
+      const childNodes = sanitizeAstNodes(node.children || [], mode, false, opts);
       if (!safeHref) {
         // Sem href seguro: desenrola mantendo apenas o texto/filhos
         result.push(...childNodes);
@@ -549,7 +703,7 @@ function sanitizeAstNodes(nodes, mode, insideList = false) {
 
     // Se a tag está na whitelist do modo atual
     if (allowedTags.has(tag)) {
-      const childNodes = sanitizeAstNodes(node.children || [], mode, false);
+      const childNodes = sanitizeAstNodes(node.children || [], mode, false, opts);
       result.push({
         type: 'element',
         tag,
@@ -560,7 +714,7 @@ function sanitizeAstNodes(nodes, mode, insideList = false) {
     }
 
     // Tag não permitida no modo atual (ex: <div>, <span>, <p> em 'lines'/'inline')
-    const unwrappedChildren = sanitizeAstNodes(node.children || [], mode, insideList);
+    const unwrappedChildren = sanitizeAstNodes(node.children || [], mode, insideList, opts);
     if (unwrappedChildren.length > 0) {
       const isBlock = BLOCK_LEVEL_TAGS.has(rawTag) || BLOCK_LEVEL_TAGS.has(tag);
       if (isBlock && result.length > 0) {
@@ -684,7 +838,8 @@ function trimBrNodes(nodes) {
  * NUNCA executa detecção heurística nem escapeHtml em cascata.
  *
  * @param {string | null | undefined} input
- * @param {{ mode?: TextMode }} [options]
+ * @param {{ mode?: TextMode, toolbarOnly?: boolean }} [options]
+ *   `toolbarOnly`: remove link, tachado e títulos (formatos que a barra não oferece) — usado na colagem.
  * @returns {string}
  */
 export function sanitizeRichHtml(input, options = {}) {
@@ -693,7 +848,7 @@ export function sanitizeRichHtml(input, options = {}) {
   if (!raw) return '';
 
   const ast = buildAstFromHtml(raw);
-  let cleanNodes = sanitizeAstNodes(ast.children, mode, false);
+  let cleanNodes = sanitizeAstNodes(ast.children, mode, false, { toolbarOnly: Boolean(options.toolbarOnly) });
 
   if (mode === 'paragraphs') {
     cleanNodes = wrapOrphanInlineNodesInParagraphs(cleanNodes);
@@ -785,6 +940,9 @@ function astNodeToDom(astNode, doc) {
       el.setAttribute('href', astNode.attrs.href);
       el.setAttribute('target', '_blank');
       el.setAttribute('rel', 'noopener noreferrer');
+    } else if (astNode.tag === 'span' && astNode.attrs?.class) {
+      const safeClass = sanitizeFormatClasses(astNode.attrs.class);
+      if (safeClass) el.className = safeClass;
     }
     if (Array.isArray(astNode.children)) {
       for (const child of astNode.children) {
@@ -802,7 +960,7 @@ function astNodeToDom(astNode, doc) {
  *
  * @param {HTMLElement | null} container
  * @param {string | null | undefined} rawContent
- * @param {{ mode?: TextMode, fallbackText?: string, isV2?: boolean }} [options]
+ * @param {{ mode?: TextMode, fallbackText?: string, isV2?: boolean, align?: unknown, toolbarOnly?: boolean }} [options]
  */
 export function renderSanitizedRichText(container, rawContent, options = {}) {
   if (!container) return;
@@ -810,13 +968,18 @@ export function renderSanitizedRichText(container, rawContent, options = {}) {
   const mode = normalizeTextMode(options.mode, 'paragraphs');
   const source = String(rawContent ?? '').trim() || String(options.fallbackText ?? '').trim();
 
+  // Alinhamento do campo inteiro (text_options.align): só mexe se a opção foi informada
+  if (options.align !== undefined) {
+    applyTextAlignClass(container, options.align);
+  }
+
   if (!source) {
     container.replaceChildren();
     return;
   }
 
   const safeHtml = options.isV2
-    ? sanitizeRichHtml(source, { mode })
+    ? sanitizeRichHtml(source, { mode, toolbarOnly: Boolean(options.toolbarOnly) })
     : sanitizeRichText(source, { mode });
   const ast = parseHtmlToAst(safeHtml);
   const doc = container.ownerDocument || document;

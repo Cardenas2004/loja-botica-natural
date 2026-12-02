@@ -86,6 +86,11 @@ const CANDIDATE_ICONS = [
   { name: 'underline', type: 'solid' },
   { name: 'strikethrough', type: 'solid' },
   { name: 'heading', type: 'solid' },
+  // Alinhamento do editor de texto rico (admin)
+  { name: 'align-left', type: 'solid' },
+  { name: 'align-center', type: 'solid' },
+  { name: 'align-right', type: 'solid' },
+  { name: 'align-justify', type: 'solid' },
   { name: 'list-ul', type: 'solid' },
   { name: 'list-ol', type: 'solid' },
   { name: 'link', type: 'solid' },
