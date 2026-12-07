@@ -17,10 +17,10 @@
     "serve": "node scripts/serve.mjs"
   },
   "devDependencies": {
-    "@axe-core/playwright": "^4.10.1",
+    "@axe-core/playwright": "^4.14.1",
     "@fortawesome/fontawesome-free": "^7.3.1",
-    "@playwright/test": "^1.50.1",
-    "@supabase/supabase-js": "^2.119.0",
+    "@playwright/test": "^1.65.2",
+    "@supabase/supabase-js": "^2.120.0",
     "esbuild": "^0.28.2"
   }
 }
