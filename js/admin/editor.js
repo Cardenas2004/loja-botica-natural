@@ -16,6 +16,7 @@ import {
   FIELD_CHAR_LIMITS,
   RICH_TEXT_FONTS,
   RICH_TEXT_SIZES,
+  toSizeClass,
 } from '../shared/richtext.js';
 
 import { el, createIcon } from './ui.js';
@@ -224,6 +225,11 @@ export function createRichTextEditor(config) {
       ]
     )
   );
+  // Sem tamanho próprio no trecho, o seletor mostra o tamanho herdado (ex.: 16) nesta opção oculta da lista;
+  // escolher o mesmo número na lista ainda dispara `change`, porque o valor dela é ''.
+  const inheritedSizeOption = /** @type {HTMLOptionElement} */ (
+    el('option', { value: '', textContent: '16', hidden: true })
+  );
   const sizeSelect = /** @type {HTMLSelectElement} */ (
     el(
       'select',
@@ -232,15 +238,14 @@ export function createRichTextEditor(config) {
         'aria-label': `Tamanho da fonte em ${config.label}`,
         title: 'Tamanho da fonte',
       },
-      [
-        el('option', { value: '', textContent: 'Tamanho' }),
-        ...RICH_TEXT_SIZES.map((sz) => el('option', { value: sz.cmd, textContent: sz.label })),
-      ]
+      [inheritedSizeOption, ...RICH_TEXT_SIZES.map((sz) => el('option', { value: sz.id, textContent: sz.label }))]
     )
   );
 
   /** @type {Range | null} */
   let savedSelectionRange = null;
+  /** Último tamanho (px) escolhido: substitui o marcador `<font size="7">` criado pelo execCommand */
+  let pendingSizePx = '';
 
   const saveCurrentSelection = () => {
     const sel = window.getSelection();
@@ -277,18 +282,22 @@ export function createRichTextEditor(config) {
     editableArea.querySelectorAll('span[class]').forEach((span) => {
       const classes = Array.from(span.classList);
       const fontClass = classes.find((c) => c.startsWith('rt-font-'));
-      const sizeClass = classes.find((c) => c.startsWith('rt-size-'));
-      const sizeDef = RICH_TEXT_SIZES.find((sz) => `rt-size-${sz.id}` === sizeClass);
-      if (!fontClass && !sizeDef) return;
+      // Aceita também as classes antigas (rt-size-lg…), já convertidas para px
+      const sizePx = classes
+        .filter((c) => c.startsWith('rt-size-'))
+        .map(toSizeClass)
+        .find(Boolean)
+        ?.slice('rt-size-'.length);
+      if (!fontClass && !sizePx) return;
       const outer = document.createElement('font');
       let inner = outer;
       if (fontClass) outer.setAttribute('face', fontClass);
-      if (sizeDef) {
+      if (sizePx) {
         if (fontClass) {
           inner = document.createElement('font');
           outer.appendChild(inner);
         }
-        inner.setAttribute('size', sizeDef.cmd);
+        inner.setAttribute('size', sizePx);
       }
       while (span.firstChild) inner.appendChild(span.firstChild);
       span.replaceWith(outer);
@@ -303,10 +312,10 @@ export function createRichTextEditor(config) {
   function syncFontTagClasses() {
     editableArea.querySelectorAll('font').forEach((fontEl) => {
       const face = fontEl.getAttribute('face') || '';
-      const sizeDef = RICH_TEXT_SIZES.find((sz) => sz.cmd === fontEl.getAttribute('size'));
+      if (fontEl.getAttribute('size') === '7' && pendingSizePx) fontEl.setAttribute('size', pendingSizePx);
       const classes = [
         RICH_TEXT_FONTS.some((f) => `rt-font-${f.id}` === face) ? face : '',
-        sizeDef ? `rt-size-${sizeDef.id}` : '',
+        toSizeClass(fontEl.getAttribute('size')),
       ].filter(Boolean);
       fontEl.className = classes.join(' ');
       if (!fontEl.className) fontEl.removeAttribute('class');
@@ -442,6 +451,10 @@ export function createRichTextEditor(config) {
     sizeSelect.value = sizeEl && editableArea.contains(sizeEl) ? sizeEl.getAttribute('size') || '' : '';
     if (fontSelect.selectedIndex === -1) fontSelect.value = '';
     if (sizeSelect.selectedIndex === -1) sizeSelect.value = '';
+    if (!sizeSelect.value) {
+      const sizeSource = insideEditor && anchorEl ? anchorEl : editableArea;
+      inheritedSizeOption.textContent = String(Math.round(parseFloat(getComputedStyle(sizeSource).fontSize)) || 16);
+    }
   }
 
   /**
@@ -529,7 +542,15 @@ export function createRichTextEditor(config) {
     if (!value) return;
     editableArea.focus();
     restoreSavedSelection();
-    applyEditorCommand(editableArea, command, value);
+    if (command === 'fontSize') {
+      // execCommand só conhece os tamanhos 1–7: marca o trecho com "7" e syncFontTagClasses troca pelo px.
+      // Passar por "1" antes garante que o 7 seja aplicado mesmo se o navegador já considerar o trecho "grande".
+      pendingSizePx = value;
+      applyEditorCommand(editableArea, command, '1');
+      applyEditorCommand(editableArea, command, '7');
+    } else {
+      applyEditorCommand(editableArea, command, value);
+    }
     syncEditorState(true);
   }
   fontSelect.addEventListener('change', () => applySelectFormat('fontName', fontSelect));

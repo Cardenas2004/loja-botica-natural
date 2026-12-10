@@ -5,7 +5,7 @@
  */
 
 import { normalizeSupabaseError } from '../../supabaseClient.js';
-import { createCategoryIconElement } from '../../shared/categoryIcons.js';
+import { createCategoryIconElement, productInCategory } from '../../shared/categoryIcons.js';
 import { state } from '../state.js';
 import { saveCategory, deleteCategoryById } from '../api.js';
 import {
@@ -263,7 +263,7 @@ export function renderCategoriesView(container) {
     }
 
     const items = state.categories.map((cat) => {
-      const linkedCount = state.products.filter((p) => p.category_id === cat.id).length;
+      const linkedCount = state.products.filter((p) => productInCategory(p, cat.id)).length;
 
       return el('div', { className: 'category-item' }, [
         el('div', { className: 'category-item__info' }, [

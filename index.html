@@ -111,7 +111,21 @@
                 </div>
             </nav>
 
+            <!-- Busca de produtos com sugestões (js/headerSearch.js); sem JS envia ?busca= ao catálogo -->
+            <form class="header-search" id="header-search" role="search" action="produtos.html" method="get" autocomplete="off">
+                <label class="sr-only" for="header-search-input">Buscar produto</label>
+                <i class="fa-solid fa-magnifying-glass header-search__glass" aria-hidden="true"></i>
+                <input class="header-search__input" id="header-search-input" type="search" name="busca" placeholder="Buscar produto" maxlength="100" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="header-search-list" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+                <button type="button" class="header-search__close" aria-label="Fechar busca">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+                <ul class="header-search__list" id="header-search-list" role="listbox" aria-label="Sugestões de produtos" hidden></ul>
+            </form>
+
             <div class="header__actions">
+                <button class="header-search-toggle" type="button" aria-controls="header-search" aria-expanded="false" aria-label="Buscar produto">
+                    <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                </button>
                 <a class="btn btn--secondary btn--sm header__cta" href="https://wa.me/555185543448?text=Ol%C3%A1%2C%20gostaria%20de%20mandar%20minha%20receita." data-wa="header">
                     <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
                     <span class="header__cta-text">Enviar receita</span>

@@ -853,8 +853,20 @@ import {
     window.location.replace(`${basePath}/produto.html?slug=${slug}`);
   };
 
+  // Módulo separado (busca na API pública) carregado só nas páginas que têm a busca no cabeçalho
+  const initHeaderSearch = () => {
+    const form = document.getElementById('header-search');
+    if (!(form instanceof HTMLFormElement)) return;
+    import('./headerSearch.js')
+      .then((mod) => mod.initHeaderSearch(form))
+      .catch(() => {
+        // Sem o módulo o <form> ainda envia ?busca= ao catálogo
+      });
+  };
+
   const init = () => {
     initNotFoundProductFallback();
+    initHeaderSearch();
     initWhatsApp();
     initScrollEffects();
     initMobileMenu();

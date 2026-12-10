@@ -72,22 +72,35 @@ export const RICH_TEXT_FONTS = Object.freeze([
 ]);
 
 /**
- * Tamanhos oferecidos (classe `rt-size-<id>`). `cmd` = valor do `execCommand('fontSize')`
- * usado no editor; o CSS fixa o tamanho real em rem (não depende do aninhamento).
+ * Tamanhos oferecidos, em px (classe `rt-size-<px>`; o CSS converte para rem). Mínimo 8.
+ * No editor o tamanho fica em `<font size="<px>">` (ver js/admin/editor.js).
  */
-export const RICH_TEXT_SIZES = Object.freeze([
-  { id: 'sm', label: 'Pequeno', cmd: '2' },
-  { id: 'md', label: 'Normal', cmd: '3' },
-  { id: 'lg', label: 'Grande', cmd: '4' },
-  { id: 'xl', label: 'Muito grande', cmd: '5' },
-  { id: 'xxl', label: 'Destaque', cmd: '6' },
-]);
+export const RICH_TEXT_SIZES = Object.freeze(
+  [8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 28, 30, 32, 36].map((px) =>
+    Object.freeze({ id: String(px), label: String(px), px })
+  )
+);
+
+/** Classes nomeadas da versão anterior do editor → px equivalente (conteúdo já salvo continua igual). */
+const LEGACY_SIZE_PX = Object.freeze({ sm: 14, md: 16, lg: 20, xl: 24, xxl: 30 });
+
+/**
+ * Converte um tamanho (px numérico, ex. "14", ou classe antiga, ex. "rt-size-lg") na classe canônica.
+ * @param {string | null | undefined} raw
+ * @returns {string} `rt-size-<px>` ou '' se não estiver na allowlist
+ */
+export function toSizeClass(raw) {
+  const value = String(raw ?? '').trim().replace(/^rt-size-/, '');
+  const px = Object.hasOwn(LEGACY_SIZE_PX, value)
+    ? /** @type {Record<string, number>} */ (LEGACY_SIZE_PX)[value]
+    : Number(value);
+  return RICH_TEXT_SIZES.some((s) => s.px === px) ? `rt-size-${px}` : '';
+}
 
 /** Alinhamentos por campo (classe `rt-align-<id>` no container). '' = padrão (esquerda). */
 export const RICH_TEXT_ALIGNS = Object.freeze(['', 'center', 'right', 'justify']);
 
 const FONT_CLASS_SET = new Set(RICH_TEXT_FONTS.map((f) => `rt-font-${f.id}`));
-const SIZE_CLASS_SET = new Set(RICH_TEXT_SIZES.map((s) => `rt-size-${s.id}`));
 
 /**
  * Filtra classes de um `<span>`: no máximo 1 de fonte e 1 de tamanho, ambas da allowlist.
@@ -97,7 +110,7 @@ const SIZE_CLASS_SET = new Set(RICH_TEXT_SIZES.map((s) => `rt-size-${s.id}`));
 function sanitizeFormatClasses(rawClass) {
   const tokens = String(rawClass || '').split(/\s+/).filter(Boolean);
   const font = tokens.find((t) => FONT_CLASS_SET.has(t));
-  const size = tokens.find((t) => SIZE_CLASS_SET.has(t));
+  const size = tokens.map((t) => (t.startsWith('rt-size-') ? toSizeClass(t) : '')).find(Boolean);
   return [font, size].filter(Boolean).join(' ');
 }
 
@@ -108,10 +121,9 @@ function sanitizeFormatClasses(rawClass) {
  */
 function fontTagToFormatClasses(attrs) {
   const face = String(attrs?.face || '').trim();
-  const sizeCmd = String(attrs?.size || '').trim();
   const fontClass = FONT_CLASS_SET.has(face) ? face : '';
-  const sizeDef = RICH_TEXT_SIZES.find((s) => s.cmd === sizeCmd);
-  return [fontClass, sizeDef ? `rt-size-${sizeDef.id}` : ''].filter(Boolean).join(' ');
+  // `size` aqui é o px do editor; tamanhos 1–7 de colagem externa não estão na allowlist e caem fora
+  return [fontClass, toSizeClass(attrs?.size)].filter(Boolean).join(' ');
 }
 
 /**

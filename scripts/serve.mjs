@@ -96,6 +96,8 @@ const server = http.createServer((req, res) => {
   }
 });
 
-server.listen(PORT, '127.0.0.1', () => {
+// HOST=0.0.0.0 abre na rede local (ver no celular); padrão só neste PC
+const HOST = process.env.HOST || '127.0.0.1';
+server.listen(PORT, HOST, () => {
   console.log(`[serve] Servidor estático rodando em http://127.0.0.1:${PORT}`);
 });
