@@ -185,6 +185,11 @@ export async function renderProductFormView(container, context) {
     }
     if (data.sku_ref !== undefined) skuInput.value = data.sku_ref;
     if (data.category_id !== undefined) categorySelect.value = data.category_id;
+    if (Array.isArray(data.extra_category_ids)) {
+      extraCategoryIds.clear();
+      data.extra_category_ids.forEach((id) => extraCategoryIds.add(String(id)));
+    }
+    renderExtraCategoryChips();
     if (data.price !== undefined) {
       const isZero = Number(data.price) <= 0;
       sobConsultaCheckbox.checked = isZero;
@@ -321,6 +326,65 @@ export async function renderProductFormView(container, context) {
     )
   );
   categorySelect.value = editingProduct?.category_id || '';
+
+  /* Categorias adicionais (extra_category_ids): o produto também aparece nelas no catálogo.
+     A principal fica de fora da lista para não ser marcada duas vezes. */
+  const extraCategoryIds = new Set(
+    (Array.isArray(editingProduct?.extra_category_ids) ? editingProduct.extra_category_ids : []).map(String)
+  );
+  const extraCategoriesCount = el('span', { className: 'category-chips__count', 'aria-live': 'polite' });
+  const extraCategoriesList = el('div', {
+    className: 'category-chips',
+    role: 'group',
+    'aria-labelledby': 'prod-extra-categories-label',
+  });
+
+  function renderExtraCategoryChips() {
+    const primaryId = categorySelect.value;
+    extraCategoryIds.delete(primaryId);
+    const available = state.categories.filter((cat) => cat.id !== primaryId);
+    extraCategoriesList.replaceChildren(
+      ...available.map((cat) =>
+        el('label', { className: 'category-chip' }, [
+          el('input', {
+            type: 'checkbox',
+            className: 'category-chip__input',
+            value: cat.id,
+            checked: extraCategoryIds.has(String(cat.id)),
+            onChange: (/** @type {Event} */ e) => {
+              const input = /** @type {HTMLInputElement} */ (e.target);
+              if (input.checked) extraCategoryIds.add(input.value);
+              else extraCategoryIds.delete(input.value);
+              updateExtraCategoriesCount();
+              markDirty();
+            },
+          }),
+          el('span', { className: 'category-chip__label', textContent: `${cat.name}${cat.is_active ? '' : ' (Oculta)'}` }),
+        ])
+      )
+    );
+    if (!available.length) {
+      extraCategoriesList.replaceChildren(
+        el('span', { className: 'form-hint', textContent: 'Cadastre outras categorias para usar esta opção.' })
+      );
+    }
+    updateExtraCategoriesCount();
+  }
+
+  function updateExtraCategoriesCount() {
+    const n = extraCategoryIds.size;
+    extraCategoriesCount.textContent = n ? `${n} selecionada${n > 1 ? 's' : ''}` : '';
+  }
+
+  /** Ids marcados, na ordem das categorias e só os que ainda existem */
+  function getExtraCategoryIds() {
+    return state.categories
+      .map((cat) => String(cat.id))
+      .filter((id) => id !== categorySelect.value && extraCategoryIds.has(id));
+  }
+
+  categorySelect.addEventListener('change', renderExtraCategoryChips);
+  renderExtraCategoryChips();
 
   const isInitialSobConsulta = editingProduct ? Number(editingProduct.price) <= 0 : false;
 
@@ -851,6 +915,7 @@ export async function renderProductFormView(container, context) {
       slug: generateSlug(slugInput.value.trim() || nameInput.value.trim()),
       sku_ref: skuInput.value.trim(),
       category_id: categorySelect.value || null,
+      extra_category_ids: getExtraCategoryIds(),
       category_name: selectedCat?.name || 'Fórmulas Manipuladas',
       categories: selectedCat ? { id: selectedCat.id, name: selectedCat.name, slug: selectedCat.slug } : null,
       price: numericPrice,
@@ -919,15 +984,34 @@ export async function renderProductFormView(container, context) {
       el('div', { className: 'form-row form-row--2col' }, [
         el('div', { className: 'form-group' }, [
           el('label', { for: 'prod-category', className: 'form-label' }, [
-            'Categoria ',
+            'Categoria principal ',
             el('span', { className: 'required-mark', textContent: '*' }),
           ]),
           categorySelect,
+          el('span', {
+            className: 'form-hint',
+            textContent: 'Aparece no selo do card e na página do produto.',
+          }),
         ]),
         el('div', { className: 'form-group' }, [
           el('label', { for: 'prod-sku', className: 'form-label', textContent: 'Código / REF (SKU)' }),
           skuInput,
         ]),
+      ]),
+      el('div', { className: 'form-group' }, [
+        el('div', { className: 'form-label-row form-label-row--between' }, [
+          el('span', {
+            id: 'prod-extra-categories-label',
+            className: 'form-label',
+            textContent: 'Outras categorias (opcional)',
+          }),
+          extraCategoriesCount,
+        ]),
+        el('span', {
+          className: 'form-hint',
+          textContent: 'O produto também aparece no catálogo quando o cliente filtra por estas categorias.',
+        }),
+        extraCategoriesList,
       ]),
       el('div', { className: 'form-row form-row--2col' }, [
         el('div', { className: 'form-group' }, [
@@ -1233,6 +1317,7 @@ export async function renderProductFormView(container, context) {
         slug: data.slug,
         sku_ref: data.sku_ref,
         category_id: data.category_id,
+        extra_category_ids: data.extra_category_ids,
         price: data.price,
         short_description: data.short_description,
         payment_info: data.payment_info,

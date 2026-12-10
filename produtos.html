@@ -83,7 +83,21 @@
                 </div>
             </nav>
 
+            <!-- Busca de produtos com sugestões (js/headerSearch.js); sem JS envia ?busca= ao catálogo -->
+            <form class="header-search" id="header-search" role="search" action="produtos.html" method="get" autocomplete="off">
+                <label class="sr-only" for="header-search-input">Buscar produto</label>
+                <i class="fa-solid fa-magnifying-glass header-search__glass" aria-hidden="true"></i>
+                <input class="header-search__input" id="header-search-input" type="search" name="busca" placeholder="Buscar produto" maxlength="100" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="header-search-list" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+                <button type="button" class="header-search__close" aria-label="Fechar busca">
+                    <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+                </button>
+                <ul class="header-search__list" id="header-search-list" role="listbox" aria-label="Sugestões de produtos" hidden></ul>
+            </form>
+
             <div class="header__actions">
+                <button class="header-search-toggle" type="button" aria-controls="header-search" aria-expanded="false" aria-label="Buscar produto">
+                    <i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>
+                </button>
                 <a class="btn btn--secondary btn--sm header__cta" href="https://wa.me/555185543448?text=Ol%C3%A1%2C%20gostaria%20de%20mandar%20minha%20receita." data-wa="header-catalogo">
                     <i class="fa-brands fa-whatsapp" aria-hidden="true"></i>
                     <span class="header__cta-text">Enviar receita</span>
@@ -113,7 +127,7 @@
                 <!-- Barra de Pesquisa em Tempo Real -->
                 <div class="catalog-search-wrap">
                     <i class="fa-solid fa-magnifying-glass catalog-search-icon" aria-hidden="true"></i>
-                    <input type="search" class="catalog-search-input" placeholder="Buscar por produto, ativo ou forma farmacêutica (ex: colágeno, cápsulas, cremes)..." data-catalog-search aria-label="Buscar produtos no catálogo">
+                    <input type="search" class="catalog-search-input" placeholder="Buscar produto" data-catalog-search aria-label="Buscar produtos no catálogo">
                     <button type="button" class="catalog-search-clear" aria-label="Limpar busca">
                         <i class="fa-solid fa-xmark" aria-hidden="true"></i>
                     </button>
@@ -123,7 +137,7 @@
 
         <!-- ================= CATÁLOGO COM ABAS ================= -->
         <!-- REVISAR COM RT: RDC 67/2007 e normas de publicidade da Anvisa (exibição de preços de manipulados no catálogo) -->
-        <section class="section" id="catalogo" aria-labelledby="catalogo-section-title">
+        <section class="section section--catalog" id="catalogo" aria-labelledby="catalogo-section-title">
             <h2 class="sr-only" id="catalogo-section-title">Lista de produtos por categoria</h2>
             <div class="container">
                 <!-- Seletor único de categorias: uma caixa que abre a lista completa
@@ -199,11 +213,8 @@
                     </div>
                 </div>
 
-                <!-- Barra de Status com Contagem -->
-                <div class="catalog-status-bar">
-                    <span id="catalog-count" data-catalog-count>Carregando fórmulas...</span>
-                    <span><i class="fa-solid fa-user-doctor text-accent" aria-hidden="true"></i> Orientação farmacêutica inclusa</span>
-                </div>
+                <!-- Contagem só para leitores de tela (anuncia o resultado da busca/filtro) -->
+                <p class="sr-only" id="catalog-count" data-catalog-count role="status">Carregando fórmulas...</p>
 
                 <!-- Grid Completo de Produtos (Alimentado por js/app.js) -->
                 <div class="products-grid" id="catalog-grid" data-catalog-grid data-dynamic-catalog aria-live="polite" aria-busy="true">

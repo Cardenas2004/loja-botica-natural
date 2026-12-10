@@ -8,6 +8,20 @@
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
 /**
+ * O produto aparece na categoria se ela for a principal (`category_id`) ou uma das adicionais
+ * (`extra_category_ids`, migração 20261209100000). Usado no catálogo público e no painel.
+ * @param {{ category_id?: unknown, extra_category_ids?: unknown } | null | undefined} product
+ * @param {unknown} categoryId
+ * @returns {boolean}
+ */
+export function productInCategory(product, categoryId) {
+  const target = String(categoryId ?? '');
+  if (!product || !target) return false;
+  if (String(product.category_id ?? '') === target) return true;
+  return Array.isArray(product.extra_category_ids) && product.extra_category_ids.some((id) => String(id) === target);
+}
+
+/**
  * Normaliza o texto removendo acentos e convertendo para minúsculas.
  * @param {string} value
  * @returns {string}

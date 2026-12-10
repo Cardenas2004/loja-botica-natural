@@ -7,6 +7,7 @@
 
 import { normalizeSupabaseError } from '../../supabaseClient.js';
 import { extractPlainText } from '../../shared/richtext.js';
+import { productInCategory } from '../../shared/categoryIcons.js';
 import { state, setState } from '../state.js';
 import {
   resolveAdminImageUrl,
@@ -48,7 +49,7 @@ function getFilteredAndSortedProducts() {
       sku.includes(term) ||
       catName.includes(term);
 
-    const matchesCategory = categoryId === 'all' || prod.category_id === categoryId;
+    const matchesCategory = categoryId === 'all' || productInCategory(prod, categoryId);
 
     const matchesStatus =
       status === 'all' ||
@@ -365,10 +366,11 @@ export function renderProductsView(container, router) {
         product.short_description || product.description || ''
       );
       const skuInfo = product.sku_ref ? `[${product.sku_ref}] ` : '';
+      const extraCount = Array.isArray(product.extra_category_ids) ? product.extra_category_ids.length : 0;
       const categoryName =
-        product.categories?.name ||
-        state.categories.find((c) => c.id === product.category_id)?.name ||
-        'Sem categoria';
+        (product.categories?.name ||
+          state.categories.find((c) => c.id === product.category_id)?.name ||
+          'Sem categoria') + (extraCount ? ` +${extraCount}` : '');
 
       const statusBadges = [
         el('span', {

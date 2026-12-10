@@ -371,10 +371,10 @@
   color: var(--text-medium, #4A2871);
 }
 
+/* Sem negrito fixo: o negrito vem do botão B do editor (painel), trecho a trecho */
 .pdp-desc-quality {
   margin-top: 8px;
   color: var(--primary-dark, #2B154D);
-  font-weight: 600;
   line-height: 1.65;
 }
 
@@ -725,12 +725,22 @@
 .rt-font-dm-serif { font-family: 'DM Serif Display', Georgia, 'Times New Roman', serif; }
 .rt-font-dancing-script { font-family: 'Dancing Script', 'Segoe Script', cursive; }
 .rt-font-great-vibes { font-family: 'Great Vibes', 'Segoe Script', cursive; }
-/* Tamanhos em rem: o resultado não muda quando um tamanho é aplicado dentro de outro */
-.rt-size-sm { font-size: 0.875rem; }
-.rt-size-md { font-size: 1rem; }
-.rt-size-lg { font-size: 1.25rem; }
-.rt-size-xl { font-size: 1.5rem; line-height: 1.3; }
-.rt-size-xxl { font-size: 1.875rem; line-height: 1.25; }
+/* Tamanhos em px (convertidos para rem): o resultado não muda quando um tamanho é aplicado dentro de outro */
+.rt-size-8 { font-size: 0.5rem; }
+.rt-size-9 { font-size: 0.5625rem; }
+.rt-size-10 { font-size: 0.625rem; }
+.rt-size-11 { font-size: 0.6875rem; }
+.rt-size-12 { font-size: 0.75rem; }
+.rt-size-14 { font-size: 0.875rem; }
+.rt-size-16 { font-size: 1rem; }
+.rt-size-18 { font-size: 1.125rem; }
+.rt-size-20 { font-size: 1.25rem; }
+.rt-size-22 { font-size: 1.375rem; }
+.rt-size-24 { font-size: 1.5rem; line-height: 1.3; }
+.rt-size-28 { font-size: 1.75rem; line-height: 1.3; }
+.rt-size-30 { font-size: 1.875rem; line-height: 1.3; }
+.rt-size-32 { font-size: 2rem; line-height: 1.3; }
+.rt-size-36 { font-size: 2.25rem; line-height: 1.3; }
 /* Alinhamento do campo inteiro (text_options.align). display:block porque alguns
    containers do site são <span> ou inline (pagamento, modo de usar, composição). */
 .rt-align-center, .rt-align-right, .rt-align-justify { display: block; }

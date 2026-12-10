@@ -400,6 +400,15 @@ code {
 .form-check-inline--small { display: inline-flex; align-items: center; gap: 6px; font-size: 0.82rem; cursor: pointer; }
 .required-mark { color: var(--danger); }
 .form-hint { font-size: 0.75rem; color: var(--text-muted); }
+/* Outras categorias do produto (extra_category_ids): checkboxes em formato de chip */
+.category-chips { display: flex; flex-wrap: wrap; gap: 8px; max-height: 232px; overflow-y: auto; padding: 2px; }
+.category-chip { position: relative; display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid var(--border-color); border-radius: var(--radius-pill); background: var(--bg-surface); color: var(--text-main); font-size: 0.85rem; cursor: pointer; user-select: none; transition: background-color 0.15s, border-color 0.15s, color 0.15s; }
+.category-chip:hover { border-color: var(--primary-light); }
+.category-chip__input { position: absolute; opacity: 0; width: 1px; height: 1px; pointer-events: none; }
+.category-chip:has(.category-chip__input:checked) { background: var(--primary); border-color: var(--primary); color: #FFFFFF; }
+.category-chip:has(.category-chip__input:checked) .category-chip__label::before { content: "✓ " / ""; }
+.category-chip:has(.category-chip__input:focus-visible) { box-shadow: var(--focus-ring); border-color: var(--primary); }
+.category-chips__count { font-size: 0.75rem; font-weight: 600; color: var(--primary-light); }
 .form-control {
   width: 100%;
   min-height: 44px;
@@ -481,7 +490,7 @@ button:disabled, .btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .rte-toolbar__select { min-height: 44px; max-width: 100%; padding: 6px 28px 6px 10px; border: 1px solid var(--border-color); border-radius: 6px; background-color: var(--bg-surface); color: var(--text-main); font-size: 1rem; cursor: pointer; }
 .rte-toolbar__select:focus-visible { outline: none; border-color: var(--primary); box-shadow: var(--focus-ring); }
 .rte-toolbar__select--font { flex: 1 1 170px; min-width: 0; }
-.rte-toolbar__select--size { flex: 0 1 140px; min-width: 0; }
+.rte-toolbar__select--size { flex: 0 0 auto; width: 5.5rem; }
 .rte-toolbar__btn.is-active, .rte-toolbar__btn[aria-pressed="true"] { background: var(--primary); color: #FFFFFF; }
 .rte-link-popover { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; background: var(--primary-soft); border-bottom: 1px solid var(--border-color); }
 .rte-link-input { flex: 1 1 200px; min-height: 38px; font-size: 1rem; }
@@ -536,12 +545,22 @@ button:disabled, .btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .rt-font-dm-serif { font-family: 'DM Serif Display', Georgia, 'Times New Roman', serif; }
 .rt-font-dancing-script { font-family: 'Dancing Script', 'Segoe Script', cursive; }
 .rt-font-great-vibes { font-family: 'Great Vibes', 'Segoe Script', cursive; }
-/* Tamanhos em rem: o resultado não muda quando um tamanho é aplicado dentro de outro */
-.rt-size-sm { font-size: 0.875rem; }
-.rt-size-md { font-size: 1rem; }
-.rt-size-lg { font-size: 1.25rem; }
-.rt-size-xl { font-size: 1.5rem; line-height: 1.3; }
-.rt-size-xxl { font-size: 1.875rem; line-height: 1.25; }
+/* Tamanhos em px (convertidos para rem): o resultado não muda quando um tamanho é aplicado dentro de outro */
+.rt-size-8 { font-size: 0.5rem; }
+.rt-size-9 { font-size: 0.5625rem; }
+.rt-size-10 { font-size: 0.625rem; }
+.rt-size-11 { font-size: 0.6875rem; }
+.rt-size-12 { font-size: 0.75rem; }
+.rt-size-14 { font-size: 0.875rem; }
+.rt-size-16 { font-size: 1rem; }
+.rt-size-18 { font-size: 1.125rem; }
+.rt-size-20 { font-size: 1.25rem; }
+.rt-size-22 { font-size: 1.375rem; }
+.rt-size-24 { font-size: 1.5rem; line-height: 1.3; }
+.rt-size-28 { font-size: 1.75rem; line-height: 1.3; }
+.rt-size-30 { font-size: 1.875rem; line-height: 1.3; }
+.rt-size-32 { font-size: 2rem; line-height: 1.3; }
+.rt-size-36 { font-size: 2.25rem; line-height: 1.3; }
 /* Alinhamento do campo inteiro (text_options.align). display:block porque alguns
    containers do site são <span> ou inline (pagamento, modo de usar, composição). */
 .rt-align-center, .rt-align-right, .rt-align-justify { display: block; }

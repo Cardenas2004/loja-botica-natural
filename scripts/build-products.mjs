@@ -261,7 +261,7 @@ function buildStaticWhatsAppHref(product, canonicalUrl) {
 function rewriteRootRelativeRefs(html) {
   return html
     .replace(
-      /\b(href|src)=["'](favicon\.ico|images\/[^"']+|css\/[^"']+|js\/[^"']+|index\.html[^"']*|produtos\.html[^"']*|privacidade\.html[^"']*|produto\.html[^"']*)["']/gi,
+      /\b(href|src|action)=["'](favicon\.ico|images\/[^"']+|css\/[^"']+|js\/[^"']+|index\.html[^"']*|produtos\.html[^"']*|privacidade\.html[^"']*|produto\.html[^"']*)["']/gi,
       (_m, attr, val) => `${attr}="../../${val}"`
     )
     .replace(

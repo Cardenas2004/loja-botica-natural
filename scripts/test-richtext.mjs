@@ -21,6 +21,7 @@ import {
   RICH_TEXT_FONTS,
   RICH_TEXT_SIZES,
   RICH_TEXT_ALIGNS,
+  toSizeClass,
 } from '../js/shared/richtext.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -224,10 +225,26 @@ test('normalizeTextOptions isola _v e normaliza modos por campo', () => {
 
 test('span de formatação mantém só classes da allowlist (fonte + tamanho)', () => {
   const out = sanitizeRichHtml(
-    '<p><span class="rt-font-lora rt-size-lg evil" style="color:red" onclick="x()">A</span></p>',
+    '<p><span class="rt-font-lora rt-size-20 evil" style="color:red" onclick="x()">A</span></p>',
     { mode: 'paragraphs' }
   );
-  assert.equal(out, '<p><span class="rt-font-lora rt-size-lg">A</span></p>');
+  assert.equal(out, '<p><span class="rt-font-lora rt-size-20">A</span></p>');
+});
+
+test('tamanhos: só números da lista (mínimo 8); classes antigas viram o px equivalente', () => {
+  assert.equal(RICH_TEXT_SIZES[0].px, 8);
+  assert.ok(RICH_TEXT_SIZES.every((s) => s.label === String(s.px)), 'rótulos devem ser números');
+  assert.equal(toSizeClass('14'), 'rt-size-14');
+  assert.equal(toSizeClass('rt-size-lg'), 'rt-size-20');
+  assert.equal(toSizeClass('rt-size-xxl'), 'rt-size-30');
+  for (const bad of ['7', '6', '13', '100', 'constructor', '__proto__', '', 'rt-size-']) {
+    assert.equal(toSizeClass(bad), '', `aceitou ${bad}`);
+  }
+  // Conteúdo salvo com a classe antiga continua com o mesmo tamanho visual
+  assert.equal(
+    sanitizeRichHtml('<p><span class="rt-size-sm">A</span></p>', { mode: 'paragraphs' }),
+    '<p><span class="rt-size-14">A</span></p>'
+  );
 });
 
 test('span sem classe válida é desembrulhado (sem atributos)', () => {
@@ -236,16 +253,17 @@ test('span sem classe válida é desembrulhado (sem atributos)', () => {
 
 test('<font face size> do execCommand vira span com classes; fontes externas são descartadas', () => {
   assert.equal(
-    sanitizeRichHtml('<font face="rt-font-roboto"><font size="5">X</font></font>', { mode: 'lines' }),
-    '<span class="rt-font-roboto"><span class="rt-size-xl">X</span></span>'
+    sanitizeRichHtml('<font face="rt-font-roboto"><font size="24">X</font></font>', { mode: 'lines' }),
+    '<span class="rt-font-roboto"><span class="rt-size-24">X</span></span>'
   );
-  assert.equal(sanitizeRichHtml('<font face="Calibri" size="9">Y</font>', { mode: 'inline' }), 'Y');
+  // Fonte externa e tamanho legado 1–7 (colagem de outro editor) não estão na allowlist
+  assert.equal(sanitizeRichHtml('<font face="Calibri" size="5">Y</font>', { mode: 'inline' }), 'Y');
 });
 
 test('formatação funciona nos 3 modos e é idempotente', () => {
   for (const mode of /** @type {const} */ (['paragraphs', 'lines', 'inline'])) {
-    const once = sanitizeRichHtml('<span class="rt-font-display rt-size-xxl">A &amp; B</span>', { mode });
-    assert.ok(once.includes('class="rt-font-display rt-size-xxl"'), `${mode}: ${once}`);
+    const once = sanitizeRichHtml('<span class="rt-font-display rt-size-36">A &amp; B</span>', { mode });
+    assert.ok(once.includes('class="rt-font-display rt-size-36"'), `${mode}: ${once}`);
     assert.equal(sanitizeRichHtml(once, { mode }), once, `${mode} não é idempotente`);
   }
 });

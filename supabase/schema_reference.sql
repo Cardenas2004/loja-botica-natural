@@ -115,12 +115,14 @@ CREATE TABLE IF NOT EXISTS public.products (
   is_best_seller     BOOLEAN     NOT NULL DEFAULT false,
   home_featured      BOOLEAN     NOT NULL DEFAULT false,
   home_position      INTEGER     NOT NULL DEFAULT 0,
+  extra_category_ids UUID[]      NOT NULL DEFAULT '{}',
   created_at         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at         TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CONSTRAINT chk_products_name_not_empty CHECK (char_length(btrim(name)) > 0 AND char_length(name) <= 200),
   CONSTRAINT chk_products_slug_format CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
   CONSTRAINT chk_products_price_non_negative CHECK (price >= 0),
   CONSTRAINT chk_products_home_position_non_negative CHECK (home_position >= 0),
+  CONSTRAINT chk_products_extra_category_ids CHECK (cardinality(extra_category_ids) <= 30 AND array_position(extra_category_ids, NULL) IS NULL),
   CONSTRAINT chk_products_text_options_object CHECK (jsonb_typeof(text_options) = 'object'),
   CONSTRAINT chk_products_sku_ref_length CHECK (sku_ref IS NULL OR char_length(sku_ref) <= 100),
   CONSTRAINT chk_products_benefits_length CHECK (benefits IS NULL OR char_length(benefits) <= 5000),
@@ -147,6 +149,27 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_products_sku_ref_unique
 CREATE INDEX IF NOT EXISTS idx_products_home_featured
   ON public.products (home_position ASC, created_at DESC)
   WHERE is_active = true AND home_featured = true;
+
+-- Categoria excluída sai de extra_category_ids (array não tem FOREIGN KEY)
+CREATE OR REPLACE FUNCTION public.remove_deleted_category_from_products()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+BEGIN
+  UPDATE public.products
+     SET extra_category_ids = array_remove(extra_category_ids, OLD.id)
+   WHERE OLD.id = ANY (extra_category_ids);
+  RETURN OLD;
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.remove_deleted_category_from_products() FROM PUBLIC, anon, authenticated;
+
+CREATE TRIGGER trg_categories_remove_from_products
+  AFTER DELETE ON public.categories
+  FOR EACH ROW
+  EXECUTE FUNCTION public.remove_deleted_category_from_products();
 
 ALTER TABLE public.products ENABLE ROW LEVEL SECURITY;
 

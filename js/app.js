@@ -39,7 +39,7 @@ import {
 
 import { extractPlainText } from './shared/richtext.js';
 import { classifySafeLink, isSafeNavigationLink } from './shared/urlSafety.js';
-import { createCategoryIconElement } from './shared/categoryIcons.js';
+import { createCategoryIconElement, productInCategory } from './shared/categoryIcons.js';
 import {
   DEFAULT_COMPOUND_CARDS,
   createCompoundCardElement,
@@ -1147,9 +1147,7 @@ function appendTextWithSlashBreaks(element, text) {
 
 function countProductsInCategory(categoryId) {
   if (categoryId === 'all') return catalogState.products.length;
-  return catalogState.products.filter(
-    (prod) => String(prod.category_id) === String(categoryId)
-  ).length;
+  return catalogState.products.filter((prod) => productInCategory(prod, categoryId)).length;
 }
 
 /**
@@ -1617,8 +1615,7 @@ function renderCatalogProducts() {
 
   const filteredProducts = catalogState.products.filter((product) => {
     const matchesCategory =
-      catalogState.activeCategory === 'all' ||
-      String(product.category_id) === String(catalogState.activeCategory);
+      catalogState.activeCategory === 'all' || productInCategory(product, catalogState.activeCategory);
 
     if (!matchesCategory) return false;
 
@@ -1844,6 +1841,14 @@ function initCatalogSearchListeners() {
   const clearBtn = document.querySelector('.catalog-search-clear');
 
   if (!searchInput) return;
+
+  // Busca vinda do cabeçalho de outra página (produtos.html?busca=...)
+  const initialQuery = (new URLSearchParams(window.location.search).get('busca') || '').trim().slice(0, 100);
+  if (initialQuery) {
+    searchInput.value = initialQuery;
+    catalogState.searchQuery = initialQuery;
+    clearBtn?.classList.add('is-visible');
+  }
 
   searchInput.addEventListener('input', (event) => {
     const target = /** @type {HTMLInputElement | null} */ (event.target);

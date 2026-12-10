@@ -334,7 +334,7 @@ export async function fetchCategories() {
 }
 
 export const PRODUCT_LIST_SELECT_COLUMNS =
-  'id, name, slug, sku_ref, price, is_active, is_best_seller, home_featured, home_position, category_id, categories(name), image_url, image_path, updated_at, short_description, description, usage_instructions, composition, package_info, allergen_info, quality_note, payment_info, whatsapp_message, text_options, benefits';
+  'id, name, slug, sku_ref, price, is_active, is_best_seller, home_featured, home_position, category_id, extra_category_ids, categories(name), image_url, image_path, updated_at, short_description, description, usage_instructions, composition, package_info, allergen_info, quality_note, payment_info, whatsapp_message, text_options, benefits';
 
 const PRODUCT_LIST_FALLBACK_COLUMNS =
   'id, name, sku_ref, price, is_active, is_best_seller, category_id, categories(name), image_url, image_path, updated_at, short_description, description, usage_instructions, composition, package_info, allergen_info, quality_note, payment_info, whatsapp_message, text_options, benefits';
@@ -821,9 +821,16 @@ export async function saveProductRecord(payload, options = {}) {
       delete fallbackRecord.home_featured;
       delete fallbackRecord.home_position;
       delete fallbackRecord.slug;
+      delete fallbackRecord.extra_category_ids;
       const retry = await executeQuery(fallbackRecord);
       data = retry.data;
       error = retry.error;
+      if (!error && Array.isArray(record.extra_category_ids) && record.extra_category_ids.length) {
+        showToast(
+          'Produto salvo, mas as categorias adicionais não: o banco ainda não tem a migração 20261209100000_products_extra_categories.sql.',
+          'warning'
+        );
+      }
     }
 
     if (error) {
@@ -870,6 +877,7 @@ export async function duplicateProductRecord(sourceProduct) {
     slug: `${baseSlug}-${copySuffix}`,
     sku_ref: sourceProduct.sku_ref ? `${sourceProduct.sku_ref}-COPIA` : '',
     category_id: sourceProduct.category_id || null,
+    extra_category_ids: Array.isArray(sourceProduct.extra_category_ids) ? sourceProduct.extra_category_ids : [],
     price: Number(sourceProduct.price) || 0,
     short_description: sourceProduct.short_description || '',
     payment_info: sourceProduct.payment_info || '',
